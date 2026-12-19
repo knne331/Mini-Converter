@@ -1,0 +1,33 @@
+{
+  "name": "mini-converter",
+  "productName": "Mini Converter",
+  "version": "2.1.1",
+  "description": "Kleiner Datei-Konverter.",
+  "author": "Mini Converter",
+  "license": "GPL-3.0-or-later",
+  "private": true,
+  "scripts": {
+    "dev": "bun run build:renderer && cargo run --manifest-path src-tauri/Cargo.toml",
+    "build:renderer": "vite build --config vite.tauri.config.mts",
+    "hooks": "bun scripts/generate-installer-hooks.mjs",
+    "build:rust": "cargo build --release --manifest-path src-tauri/Cargo.toml",
+    "build:installer": "bun run hooks && bun run build:renderer && bun scripts/build-installer.mjs",
+    "build": "bun run build:installer",
+    "typecheck": "tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.node.json",
+    "install:release": "bun scripts/install-release.mjs",
+    "prepare:update": "bun scripts/prepare-update.mjs",
+    "package": "bun run build:installer && bun scripts/copy-release.mjs && bun scripts/prepare-update.mjs && bun run install:release"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-process": "^2",
+    "@tauri-apps/plugin-updater": "^2",
+    "ffmpeg-static": "^5.3.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4"
+  }
+}

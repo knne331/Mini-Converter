@@ -1,0 +1,10 @@
+{
+  "identifier": "default",
+  "description": "Hauptfenster und Formate-Fenster von Mini Converter",
+  "windows": ["main", "formats"],
+  "permissions": [
+    "core:default",
+    "updater:default",
+    "process:allow-restart"
+  ]
+}
