@@ -8,6 +8,7 @@
 - Added SignPath artifact configurations for the app executable and the NSIS installer in `.signpath/artifact-configurations/`.
 - Added the public code signing policy (`CODE_SIGNING_POLICY.md`) and the SignPath Foundation setup guide (`docs/SIGNPATH_SETUP.md`).
 - Added `scripts/stage-release.mjs` to prepare the versioned installer copy, `latest.json`, and `SHA256SUMS.txt` for release uploads.
+- Added a German README (`README.de.md`), linked from the English README and back.
 
 ### Changed
 

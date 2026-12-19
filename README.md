@@ -1,4 +1,8 @@
 <p align="center">
+  <strong>English</strong> · <a href="README.de.md">Deutsch</a>
+</p>
+
+<p align="center">
   <img src="build/icon.png" alt="Mini Converter icon" width="112">
 </p>
 
