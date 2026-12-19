@@ -1,0 +1,69 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Mini Converter",
+  "version": "2.1.0",
+  "identifier": "de.miniconverter.app",
+  "build": {
+    "frontendDist": "../out/renderer"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Mini Converter",
+        "width": 360,
+        "height": 300,
+        "minWidth": 320,
+        "minHeight": 260,
+        "center": true,
+        "resizable": false,
+        "maximizable": false,
+        "fullscreen": false,
+        "backgroundColor": "#000000",
+        "dragDropEnabled": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "createUpdaterArtifacts": true,
+    "publisher": "Mini Converter",
+    "copyright": "© 2026 Mini Converter",
+    "category": "Utility",
+    "shortDescription": "Small file converter.",
+    "longDescription": "Mini Converter converts images, PDFs, video, audio, text, subtitles and data files locally on your PC, without uploads or an account.",
+    "icon": [
+      "../build/icon.ico",
+      "../build/icon.png"
+    ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "embedBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["English", "German"],
+        "displayLanguageSelector": false,
+        "installerHooks": "./windows/installer-hooks.nsh",
+        "installerIcon": "../build/icon.ico",
+        "uninstallerIcon": "../build/icon.ico"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI3MEMyODYyRjFFNzE1RUEKUldUcUZlZnhZaWdNSnlmSVFTd2xOSytKUFg1N0NPRUtvbUh2NjFGQ0tNWGp6UXpQR3ZudUwwc2cK",
+      "endpoints": [
+        "https://github.com/knne331/Mini-Converter/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}
