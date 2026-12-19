@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### New
+
+- Added the SignPath Foundation release-signing workflow in `.github/workflows/signpath-release.yml`. It signs the app executable, builds the NSIS installer around it, signs the installer, and creates the updater signature for the final installer.
+- Added SignPath artifact configurations for the app executable and the NSIS installer in `.signpath/artifact-configurations/`.
+- Added the public code signing policy (`CODE_SIGNING_POLICY.md`) and the SignPath Foundation setup guide (`docs/SIGNPATH_SETUP.md`).
+- Added `scripts/stage-release.mjs` to prepare the versioned installer copy, `latest.json`, and `SHA256SUMS.txt` for release uploads.
+
+### Changed
+
+- `scripts/build-installer.mjs` now accepts `TAURI_SIGNING_PRIVATE_KEY` from the environment, so GitHub Actions can use the updater key from repository secrets.
+
 ## 2.1.1 – 2026-12-19
 
 ### Fixed

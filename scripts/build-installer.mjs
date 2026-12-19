@@ -4,14 +4,13 @@ import { resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
 const keyPath = process.env.MINI_UPDATER_KEY_FILE || resolve(root, 'src-tauri', 'keys', 'updater.key');
-if (!existsSync(keyPath)) {
-  console.error(`Signing key is missing: ${keyPath}`);
-  console.error('A signing key is required to create signed updates.');
-  process.exit(1);
-}
-
 const env = { ...process.env };
 if (!env.TAURI_SIGNING_PRIVATE_KEY) {
+  if (!existsSync(keyPath)) {
+    console.error(`Signing key is missing: ${keyPath}`);
+    console.error('Set TAURI_SIGNING_PRIVATE_KEY or provide a signing key file to create signed updates.');
+    process.exit(1);
+  }
   env.TAURI_SIGNING_PRIVATE_KEY = readFileSync(keyPath, 'utf8').trim();
 }
 if (env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD === undefined) {

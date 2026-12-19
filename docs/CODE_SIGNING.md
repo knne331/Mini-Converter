@@ -4,7 +4,7 @@ This guide explains what is needed to sign Mini Converter with a Windows code si
 
 ## Current status
 
-- The installer and app binaries do not have an Authenticode signature yet. Windows SmartScreen can therefore show a warning on first launch.
+- The current 2.1.1 installer and app binary do not have an Authenticode signature yet. Windows SmartScreen can therefore show a warning on first launch. The repository contains the ready SignPath Foundation workflow; signing becomes active after SignPath approves the project and the repository secrets are configured.
 - Automatic updates already use a separate minisign signature. This signature protects the update channel but is not a Windows code signature.
 - Users can verify downloads with `SHA256SUMS.txt`. See the README for instructions.
 
@@ -78,12 +78,15 @@ Free code signing for qualifying open-source projects.
 - **Eligibility:** OSI-approved license with no commercial dual licensing and no proprietary components; maintained, documented, already released project with source and build scripts controlled by the maintainers. GPL-3.0 fits if there are no proprietary parts. Acceptance is discretionary, and release signing must run through SignPath's build integration with manual approval.
 - **Publisher:** The certificate is issued to SignPath Foundation, so Windows shows "SignPath Foundation" as the publisher, not the individual developer.
 - **Cost:** Free for accepted projects. The private key stays in SignPath's HSM.
+- **Status in this repository:** The GitHub Actions workflow `.github/workflows/signpath-release.yml`, the artifact configurations in `.signpath/artifact-configurations/`, and the public [code signing policy](../CODE_SIGNING_POLICY.md) are ready. SignPath Foundation approval, a SignPath organization, and the repository secrets/variables are still required before signed releases can be published. The complete checklist is in [SIGNPATH_SETUP.md](SIGNPATH_SETUP.md).
 - **SmartScreen:** Signing still needs to build reputation, and each executable should be part of the signed artifact set.
 - **Docs:** [SignPath Foundation](https://signpath.org/), [Conditions](https://signpath.org/terms), [Apply](https://signpath.org/apply).
 
 ## How Tauri signs Windows builds
 
-Tauri 2 signs binaries and installers during `tauri build` / `bun run build:installer`. There are two ways to configure it in `src-tauri/tauri.conf.json` under `bundle.windows`:
+Tauri 2 signs binaries and installers during `tauri build` / `bun run build:installer`. SignPath Foundation uses a different flow: the GitHub Actions workflow builds and signs the app executable first, then creates the installer around the signed executable and signs the installer. Do not configure a local `signCommand` for SignPath. See [SIGNPATH_SETUP.md](SIGNPATH_SETUP.md).
+
+For local signing with a certificate, there are two ways to configure it in `src-tauri/tauri.conf.json` under `bundle.windows`:
 
 ### Default SignTool flow
 
@@ -193,8 +196,8 @@ References: [Microsoft SmartScreen reputation](https://learn.microsoft.com/en-us
 Mini Converter is a free, non-commercial GPL-3.0 app made by an individual developer. The practical paths are:
 
 1. **Lowest cost with your own publisher name:** Certum Open Source Code Signing (SimplySign cloud around €49 gross or card set around €69 gross). The publisher shows as "Open Source Developer". Check current stock and eligibility first.
-2. **Free:** Apply to SignPath Foundation if the project meets its criteria. The publisher shows as "SignPath Foundation", and releases must be signed through SignPath's CI workflow.
+2. **Free:** Apply to SignPath Foundation if the project meets its criteria. The publisher shows as "SignPath Foundation", and releases must be signed through SignPath's CI workflow. The repository is prepared for this path; see [SIGNPATH_SETUP.md](SIGNPATH_SETUP.md).
 3. **Registered company with a paid Azure subscription:** Azure Artifact Signing (around $9.99 per month for the Basic tier) is the easiest managed option, provided your organization passes validation.
 4. **Standard personal certificate:** Buy a standard code-signing certificate from a certificate authority and use its hardware token or cloud signing tool. Expect roughly €169+ gross per year.
 
-After choosing an option, complete the provider's identity verification and set up the token, cloud signing client, or Azure account. Then add the `signCommand` (or certificate thumbprint) to `src-tauri/tauri.conf.json` and verify the signature on the built executable and installer with `Get-AuthenticodeSignature` before publishing a release.
+For local certificate options, complete the provider's identity verification and set up the token, cloud signing client, or Azure account. Then add the `signCommand` (or certificate thumbprint) to `src-tauri/tauri.conf.json` and verify the signature on the built executable and installer with `Get-AuthenticodeSignature` before publishing a release. For SignPath Foundation, follow [SIGNPATH_SETUP.md](SIGNPATH_SETUP.md) instead; no local `signCommand` is needed.

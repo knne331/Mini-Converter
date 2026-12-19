@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SignPath artifact configuration "app-executable".
+     The workflow uploads mini-converter.exe with actions/upload-artifact, which
+     stores the file inside a ZIP archive. SignPath verifies the product name
+     and version before signing the app executable. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="mini-converter.exe" product-name="Mini Converter" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

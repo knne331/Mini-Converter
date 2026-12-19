@@ -35,11 +35,11 @@ Get the latest version from the [Releases page](https://github.com/knne331/Mini-
 - If Microsoft Edge WebView2 is missing, the setup installs the required component
 - Existing files are never overwritten during conversion. Mini Converter picks a free name instead
 
-Every release includes a `SHA256SUMS.txt` file to verify downloads. The files `latest.json` and `MiniConverter-Setup.exe.sig` are used for automatic updates.
+Every release includes a `SHA256SUMS.txt` file to verify downloads. The files `latest.json` and `MiniConverter-Setup.exe.sig` are used for automatic updates. See the [Code signing policy](CODE_SIGNING_POLICY.md) for signing, team roles, and privacy details.
 
 ### Windows SmartScreen note
 
-The installer does not have a Windows code signature yet. Windows SmartScreen may show a warning such as "Windows protected your PC" on first launch. Check the file with `SHA256SUMS.txt` if that happens. If the hash matches, start the file via "More info" → "Run anyway".
+The 2.1.1 installer does not have a Windows code signature yet. Windows SmartScreen may show a warning such as "Windows protected your PC" on first launch. The repository contains the SignPath Foundation signing workflow; signed installers will be published after SignPath approves the project. Check the file with `SHA256SUMS.txt` if a warning appears. If the hash matches, start the file via "More info" → "Run anyway".
 
 Check the checksum on Windows:
 
@@ -48,7 +48,7 @@ Get-FileHash .\MiniConverter-Setup.exe -Algorithm SHA256
 Get-Content .\SHA256SUMS.txt
 ```
 
-The value from `Get-FileHash` must match the entry in `SHA256SUMS.txt`. The update files for automatic updates are signed separately. This lets the app verify that an update comes from this project. For Windows code-signing options and requirements, see [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md).
+The value from `Get-FileHash` must match the entry in `SHA256SUMS.txt`. The update files for automatic updates are signed separately. This lets the app verify that an update comes from this project. For Windows code-signing options and requirements, see [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md). For SignPath Foundation signing, see the [Code signing policy](CODE_SIGNING_POLICY.md) and [docs/SIGNPATH_SETUP.md](docs/SIGNPATH_SETUP.md).
 
 ## Features
 
@@ -117,9 +117,21 @@ The public verification key is stored in `src-tauri/tauri.conf.json`. The privat
 
 ## Windows code signing
 
-Windows code signing is separate from the update signature. The app's automatic updates already use a minisign signature. The installer itself does not have an Authenticode code signature yet, so SmartScreen can warn on first launch.
+Windows code signing is separate from the update signature. The app's automatic updates already use a minisign signature. The current installer does not have an Authenticode code signature yet, so SmartScreen can warn on first launch.
 
-Signing Mini Converter requires a Windows code-signing certificate or a cloud signing account, identity verification, and a hardware token, cloud key, or signing service. See [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md) for current options, costs, requirements, and how to configure Tauri.
+The release workflow in `.github/workflows/signpath-release.yml` signs the app executable and the installer through [SignPath Foundation](https://signpath.org/). The workflow first signs `mini-converter.exe`, then builds the installer around the signed executable, signs the installer, and finally creates the updater signature for the signed installer. The needed SignPath project settings and GitHub secrets are described in [docs/SIGNPATH_SETUP.md](docs/SIGNPATH_SETUP.md). See [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md) for all options and requirements.
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+
+- Authors and committers: [knne331](https://github.com/knne331)
+- Reviewers: [knne331](https://github.com/knne331)
+- Approvers: [knne331](https://github.com/knne331)
+
+Mini Converter is a one-person open-source project. Releases are built by GitHub Actions on GitHub-hosted runners from this repository. Every signed release must be approved manually in SignPath before signing. Signed files carry the product name `Mini Converter` and the release version.
+
+Privacy: Mini Converter does not collect or send personal data, telemetry, analytics, or user files. File conversion runs locally. The app contacts GitHub only to check for updates and download them when the app starts or the user clicks **Updates**. During installation, Microsoft's WebView2 bootstrapper may download the WebView2 Runtime from Microsoft if it is missing. See [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) for the full policy and links to the privacy policies of third-party services.
 
 ## Development and build
 
@@ -147,17 +159,20 @@ bun run build:installer
 
 `bun run build:installer` first generates the Explorer menu entries from `src/shared/formats.ts`, builds the UI, and creates the NSIS installer under `src-tauri/target/release/bundle/nsis/`.
 
-Both `build:installer` and `package` need a signing key because they create the updater signature. Place it at `src-tauri/keys/updater.key` or set `MINI_UPDATER_KEY_FILE` to another file. The key folder and `release/` are excluded from Git.
+Both `build:installer` and `package` need a signing key because they create the updater signature. Place it at `src-tauri/keys/updater.key`, set `MINI_UPDATER_KEY_FILE` to another file, or provide `TAURI_SIGNING_PRIVATE_KEY` in the environment. GitHub Actions uses the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` for the same key. The key folder and `release/` are excluded from Git.
 
-`bun run package` builds the installer, copies release files to `release/`, writes `release/update/latest.json`, and installs the version locally.
+`bun run package` builds the installer, copies release files to `release/`, writes `release/update/latest.json`, stages the versioned installer copy and `SHA256SUMS.txt`, and installs the version locally.
 
 ### Publishing a new release
+
+For SignPath-signed releases, push a version tag (or run the **Sign Windows release with SignPath** workflow manually), approve both signing requests in SignPath, and upload the five files from the workflow artifact `Mini-Converter-<version>-signed` to the GitHub release. Full setup: [docs/SIGNPATH_SETUP.md](docs/SIGNPATH_SETUP.md).
+
+Local unsigned builds use these steps:
 
 1. Keep the version the same in `package.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.toml`.
 2. Run checks and packaging: `bun run typecheck`, `cargo test --manifest-path src-tauri/Cargo.toml`, `bun run package`.
 3. Create a new GitHub release with tag `v<version>` and mark it as the latest release.
-4. Upload these files from `release/`: `update/latest.json`, `MiniConverter-Setup.exe`, `MiniConverter-Setup.exe.sig`.
-5. Also attach the installer under a versioned name (for example `Mini-Converter-2.1.1-Setup.exe`) and a `SHA256SUMS.txt` file.
+4. Upload these files from `release/`: `latest.json`, `MiniConverter-Setup.exe`, `MiniConverter-Setup.exe.sig`, `Mini-Converter-<version>-Setup.exe`, and `SHA256SUMS.txt`.
 
 The app's update URL always points to the latest release. The new release must therefore be marked as "Latest".
 
@@ -170,9 +185,12 @@ The app's update URL always points to the latest release. The new release must t
 | `src-tauri/src/` | Rust backend: conversion, files, Explorer, CLI, and updates |
 | `src-tauri/windows/installer-hooks.nsh` | Generated Explorer menu entries for the installer |
 | `src-tauri/tauri.conf.json` | Tauri configuration, version, update URL, and verification key |
-| `scripts/` | Build, install, and update scripts |
+| `scripts/` | Build, install, update, and release scripts |
+| `.github/workflows/` | GitHub Actions workflow for SignPath signing |
+| `.signpath/artifact-configurations/` | SignPath artifact configurations for the app and installer |
+| `CODE_SIGNING_POLICY.md` | Public code signing, team, and privacy policy |
 | `build/` | App icons |
-| `docs/` | README screenshot and code-signing guide |
+| `docs/` | README screenshot, code-signing guide, and SignPath setup guide |
 | `src-tauri/keys/` | Local signing key (not in the repository) |
 
 ## License

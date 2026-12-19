@@ -1,0 +1,225 @@
+name: Sign Windows release with SignPath
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to sign, for example v2.1.2"
+        required: true
+        type: string
+      update_notes:
+        description: "Optional note for latest.json"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: signpath-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  sign:
+    name: Build and sign release
+    runs-on: windows-latest
+    env:
+      SIGNPATH_PROJECT_SLUG: ${{ vars.SIGNPATH_PROJECT_SLUG || 'mini-converter' }}
+      SIGNPATH_SIGNING_POLICY_SLUG: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+      SIGNPATH_APP_CONFIGURATION: ${{ vars.SIGNPATH_APP_CONFIGURATION || 'app-executable' }}
+      SIGNPATH_INSTALLER_CONFIGURATION: ${{ vars.SIGNPATH_INSTALLER_CONFIGURATION || 'installer' }}
+    steps:
+      - name: Check SignPath and updater secrets
+        shell: bash
+        env:
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+          SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          missing=0
+          for name in SIGNPATH_API_TOKEN SIGNPATH_ORGANIZATION_ID TAURI_SIGNING_PRIVATE_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing GitHub Actions secret or variable: $name. Follow docs/SIGNPATH_SETUP.md."
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Check out release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "src-tauri -> target"
+
+      - name: Read version and check tag
+        id: version
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          if [ "v$VERSION" != "$RELEASE_TAG" ]; then
+            echo "::error::Tag $RELEASE_TAG does not match version $VERSION in tauri.conf.json."
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Signing Mini Converter $VERSION from $RELEASE_TAG." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build renderer and app executable
+        shell: bash
+        run: |
+          set -euo pipefail
+          bun run hooks
+          bun run build:renderer
+          bun x tauri build --no-bundle --ci
+
+      - name: Stage unsigned app executable
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p signing/app-unsigned
+          cp src-tauri/target/release/mini-converter.exe signing/app-unsigned/mini-converter.exe
+
+      - name: Upload unsigned app for signing
+        id: upload-unsigned-app
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-app
+          path: signing/app-unsigned/mini-converter.exe
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Sign app executable with SignPath
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ env.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ env.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ env.SIGNPATH_APP_CONFIGURATION }}
+          github-artifact-id: ${{ steps.upload-unsigned-app.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signing/app-signed
+          parameters: |
+            version: ${{ toJSON(steps.version.outputs.version) }}
+
+      - name: Verify signed app executable
+        shell: pwsh
+        run: |
+          $path = "signing/app-signed/mini-converter.exe"
+          if (-not (Test-Path $path)) { throw "SignPath did not return $path" }
+          $signature = Get-AuthenticodeSignature -FilePath $path
+          if ($signature.Status -ne "Valid") {
+            throw "Invalid app signature: $($signature.Status) $($signature.StatusMessage)"
+          }
+          if ($signature.SignerCertificate.Subject -notmatch "SignPath Foundation") {
+            throw "Unexpected app signer: $($signature.SignerCertificate.Subject)"
+          }
+          Write-Host "Signed app: $($signature.SignerCertificate.Subject)"
+          Write-Host "Timestamp: $($signature.TimeStamperCertificate.Subject)"
+
+      - name: Build installer around signed app
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          cp signing/app-signed/mini-converter.exe src-tauri/target/release/mini-converter.exe
+          BEFORE=$(sha256sum src-tauri/target/release/mini-converter.exe | cut -d' ' -f1)
+          bun x tauri bundle --bundles nsis --ci --no-binary-patching --config '{"bundle":{"createUpdaterArtifacts":false}}'
+          AFTER=$(sha256sum src-tauri/target/release/mini-converter.exe | cut -d' ' -f1)
+          if [ "$BEFORE" != "$AFTER" ]; then
+            echo "::error::The bundler changed the signed app executable."
+            exit 1
+          fi
+          mkdir -p signing/installer-unsigned
+          cp "src-tauri/target/release/bundle/nsis/Mini Converter_${VERSION}_x64-setup.exe" signing/installer-unsigned/MiniConverter-Setup.exe
+
+      - name: Upload unsigned installer for signing
+        id: upload-unsigned-installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-installer
+          path: signing/installer-unsigned/MiniConverter-Setup.exe
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Sign installer with SignPath
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ env.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ env.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ env.SIGNPATH_INSTALLER_CONFIGURATION }}
+          github-artifact-id: ${{ steps.upload-unsigned-installer.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signing/installer-signed
+          parameters: |
+            version: ${{ toJSON(steps.version.outputs.version) }}
+
+      - name: Verify signed installer
+        shell: pwsh
+        run: |
+          $path = "signing/installer-signed/MiniConverter-Setup.exe"
+          if (-not (Test-Path $path)) { throw "SignPath did not return $path" }
+          $signature = Get-AuthenticodeSignature -FilePath $path
+          if ($signature.Status -ne "Valid") {
+            throw "Invalid installer signature: $($signature.Status) $($signature.StatusMessage)"
+          }
+          if ($signature.SignerCertificate.Subject -notmatch "SignPath Foundation") {
+            throw "Unexpected installer signer: $($signature.SignerCertificate.Subject)"
+          }
+          Write-Host "Signed installer: $($signature.SignerCertificate.Subject)"
+          Write-Host "Timestamp: $($signature.TimeStamperCertificate.Subject)"
+
+      - name: Create updater signature and release files
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          MINI_UPDATE_NOTES: "${{ inputs.update_notes || format('Version {0}: See the GitHub release notes.', steps.version.outputs.version) }}"
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          cp signing/installer-signed/MiniConverter-Setup.exe release/MiniConverter-Setup.exe
+          bun x tauri signer sign --app-version "$VERSION" release/MiniConverter-Setup.exe
+          bun scripts/prepare-update.mjs
+          bun scripts/stage-release.mjs
+
+      - name: Upload signed release files
+        uses: actions/upload-artifact@v7
+        with:
+          name: Mini-Converter-${{ steps.version.outputs.version }}-signed
+          path: |
+            release/MiniConverter-Setup.exe
+            release/MiniConverter-Setup.exe.sig
+            release/Mini-Converter-${{ steps.version.outputs.version }}-Setup.exe
+            release/latest.json
+            release/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30

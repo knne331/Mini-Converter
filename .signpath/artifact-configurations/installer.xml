@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SignPath artifact configuration "installer".
+     The workflow uploads the NSIS installer as MiniConverter-Setup.exe with
+     actions/upload-artifact, which stores the file inside a ZIP archive.
+     SignPath signs the installer after it was built around the signed app
+     executable. Tauri sets the product name and version in the installer. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="MiniConverter-Setup.exe" product-name="Mini Converter" product-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

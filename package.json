@@ -24,7 +24,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.node.json",
     "install:release": "bun scripts/install-release.mjs",
     "prepare:update": "bun scripts/prepare-update.mjs",
-    "package": "bun run build:installer && bun scripts/copy-release.mjs && bun scripts/prepare-update.mjs && bun run install:release"
+    "stage:release": "bun scripts/stage-release.mjs",
+    "package": "bun run build:installer && bun scripts/copy-release.mjs && bun scripts/prepare-update.mjs && bun run stage:release && bun run install:release"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",
