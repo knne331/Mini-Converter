@@ -126,7 +126,9 @@ bun run build:installer
 
 `bun run build:installer` erzeugt zuerst die Explorer-Menüeinträge aus `src/shared/formats.ts`, baut die Oberfläche und erstellt den NSIS-Installer unter `src-tauri/target/release/bundle/nsis/`.
 
-`bun run package` baut den Installer, kopiert die Release-Dateien nach `release/`, erstellt `release/update/latest.json` und installiert die Version lokal. Für signierte Updates wird ein Signierschlüssel unter `src-tauri/keys/updater.key` oder über `MINI_UPDATER_KEY_FILE` benötigt. Der Schlüsselordner und `release/` sind von Git ausgeschlossen.
+Für `build:installer` und `package` wird ein Signierschlüssel benötigt, weil die Updater-Signatur erstellt wird. Lege ihn unter `src-tauri/keys/updater.key` ab oder setze `MINI_UPDATER_KEY_FILE` auf eine andere Datei. Der Schlüsselordner und `release/` sind von Git ausgeschlossen.
+
+`bun run package` baut den Installer, kopiert die Release-Dateien nach `release/`, erstellt `release/update/latest.json` und installiert die Version lokal.
 
 ### Neues Release veröffentlichen
 
