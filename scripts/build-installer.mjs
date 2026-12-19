@@ -5,8 +5,8 @@ import { resolve } from 'node:path';
 const root = resolve(import.meta.dirname, '..');
 const keyPath = process.env.MINI_UPDATER_KEY_FILE || resolve(root, 'src-tauri', 'keys', 'updater.key');
 if (!existsSync(keyPath)) {
-  console.error(`Signierschlüssel fehlt: ${keyPath}`);
-  console.error('Ohne Schlüssel kann kein signiertes Update erzeugt werden.');
+  console.error(`Signing key is missing: ${keyPath}`);
+  console.error('A signing key is required to create signed updates.');
   process.exit(1);
 }
 
@@ -20,7 +20,7 @@ if (env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD === undefined) {
 
 const tauriCli = resolve(root, 'node_modules', '@tauri-apps', 'cli', 'tauri.js');
 if (!existsSync(tauriCli)) {
-  console.error('Tauri-CLI nicht gefunden. Zuerst "bun install" ausführen.');
+  console.error('Tauri CLI not found. Run "bun install" first.');
   process.exit(1);
 }
 
@@ -30,7 +30,7 @@ const result = spawnSync(process.execPath, [tauriCli, 'build', ...process.argv.s
   env,
 });
 if (result.error) {
-  console.error(`Build konnte nicht gestartet werden: ${result.error.message}`);
+  console.error(`Build could not be started: ${result.error.message}`);
   process.exit(1);
 }
 if (result.status !== 0) {

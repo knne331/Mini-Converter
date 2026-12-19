@@ -9,12 +9,12 @@ const installer = join(releaseDir, 'MiniConverter-Setup.exe');
 const signatureFile = join(releaseDir, 'MiniConverter-Setup.exe.sig');
 
 if (!existsSync(installer) || !existsSync(signatureFile)) {
-  console.error('Installer oder Signatur fehlt in release/. Zuerst "bun run build:installer" und "bun scripts/copy-release.mjs" ausführen.');
+  console.error('Installer or signature is missing in release/. Run "bun run build:installer" and "bun scripts/copy-release.mjs" first.');
   process.exit(1);
 }
 const signature = readFileSync(signatureFile, 'utf8').trim();
 if (!signature) {
-  console.error('Die Update-Signatur ist leer.');
+  console.error('The update signature is empty.');
   process.exit(1);
 }
 
@@ -40,5 +40,5 @@ mkdirSync(updateDir, { recursive: true });
 writeFileSync(join(updateDir, 'latest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 copyFileSync(installer, join(updateDir, 'MiniConverter-Setup.exe'));
 copyFileSync(signatureFile, join(updateDir, 'MiniConverter-Setup.exe.sig'));
-console.log(`release/update/latest.json für Version ${version} geschrieben.`);
-console.log(`Installer-Adresse: ${manifest.platforms['windows-x86_64'].url}`);
+console.log(`Wrote release/update/latest.json for version ${version}.`);
+console.log(`Installer URL: ${manifest.platforms['windows-x86_64'].url}`);

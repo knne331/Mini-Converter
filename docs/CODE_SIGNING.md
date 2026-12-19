@@ -131,7 +131,48 @@ Notes:
 - When `signCommand` is set, Tauri does not pass `certificateThumbprint`, `digestAlgorithm`, or `timestampUrl` to your command. Include the digest algorithm and timestamp arguments in the command yourself (for example `/fd SHA256 /tr <timestamp-url> /td SHA256` with `signtool.exe`).
 - The string form of `signCommand` is split on spaces. Use the `{ "cmd": "...", "args": [...] }` object form when paths contain spaces.
 - Signing keys, tokens, and certificates must be stored in the token/HSM, Azure account, CI secrets, or local protected storage, never in Git.
-- Test the Microsoft Store and Azure documentation if you use Azure Artifact Signing: it needs `Azure.CodeSigning.Dlib.dll` and a `metadata.json` file for the SignTool plugin, or the `artifact-signing-cli` wrapper.
+- Check the Microsoft Azure documentation when you use Azure Artifact Signing: it needs `Azure.CodeSigning.Dlib.dll` and a `metadata.json` file for the SignTool plugin, or the `artifact-signing-cli` wrapper.
+
+For direct SignTool signing with the Azure Artifact Signing dlib plugin, use a complete command with digest and timestamp arguments:
+
+```json
+{
+  "bundle": {
+    "windows": {
+      "signCommand": {
+        "cmd": "C:\\Program Files (x86)\\Windows Kits\\10\\bin\\10.0.26100.0\\x64\\signtool.exe",
+        "args": [
+          "sign", "/v", "/fd", "SHA256",
+          "/tr", "http://timestamp.acs.microsoft.com", "/td", "SHA256",
+          "/dlib", "C:\\tools\\artifact-signing\\bin\\x64\\Azure.CodeSigning.Dlib.dll",
+          "/dmdf", "C:\\tools\\artifact-signing\\metadata.json",
+          "%1"
+        ]
+      }
+    }
+  }
+}
+```
+
+For a hardware token or cloud certificate that works through the Windows certificate store, a custom `signtool.exe` command needs the same digest and timestamp flags plus `/sha1 <thumbprint>`:
+
+```json
+{
+  "bundle": {
+    "windows": {
+      "signCommand": {
+        "cmd": "signtool.exe",
+        "args": [
+          "sign", "/fd", "SHA256",
+          "/tr", "http://timestamp.digicert.com", "/td", "SHA256",
+          "/sha1", "YOUR_CERTIFICATE_SHA1_THUMBPRINT",
+          "%1"
+        ]
+      }
+    }
+  }
+}
+```
 
 References: [Tauri Windows code signing guide](https://v2.tauri.app/distribute/sign/windows/), [Tauri configuration reference](https://v2.tauri.app/reference/config/), [Tauri signing implementation](https://github.com/tauri-apps/tauri/blob/dev/crates/tauri-bundler/src/bundle/windows/sign.rs).
 

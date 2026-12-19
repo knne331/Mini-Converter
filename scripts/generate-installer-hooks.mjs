@@ -121,21 +121,21 @@ const parentWrites = registerLines
   .map((line, index) => ({ line, index }))
   .filter(({ line }) => line.includes('WriteRegStr') && line.includes('MiniConverterQuick" "'));
 if (macroStart === -1 || macroEnd === -1 || deleteParentIndex === -1 || parentWrites.length === 0 || deleteParentIndex > parentWrites[0].index) {
-  console.error('Schutzprüfung: MiniConverterQuick muss vor dem Schreiben vollständig gelöscht werden.');
+  console.error('Guard check: MiniConverterQuick must be deleted completely before writing values.');
   process.exit(1);
 }
 if (parentWrites.some(({ line }) => line.includes('MiniConverterQuick" ""'))) {
-  console.error('Schutzprüfung: MiniConverterQuick darf keinen Standardwert haben, sonst erscheint kein Untermenü.');
+  console.error('Guard check: MiniConverterQuick must not have a default value, otherwise the submenu will not appear.');
   process.exit(1);
 }
 if (!parentWrites.some(({ line }) => line.endsWith('"SubCommands" ""'))) {
-  console.error('Schutzprüfung: MiniConverterQuick braucht SubCommands.');
+  console.error('Guard check: MiniConverterQuick needs SubCommands.');
   process.exit(1);
 }
 if (seen.size === 0 || quickCount === 0) {
-  console.error('Schutzprüfung: Keine Dateitypen oder Schnellziele erzeugt.');
+  console.error('Guard check: No file types or quick targets generated.');
   process.exit(1);
 }
 
 writeFileSync(target, outputLines.join('\n'), 'utf8');
-console.log(`installer-hooks.nsh written: ${seen.size} Dateitypen, ${quickCount} Schnellziele.`);
+console.log(`installer-hooks.nsh written: ${seen.size} file types, ${quickCount} quick targets.`);

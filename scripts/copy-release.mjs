@@ -9,13 +9,13 @@ const installers = existsSync(bundleDir)
   ? readdirSync(bundleDir).filter((name) => name.startsWith(installerPrefix) && name.toLowerCase().endsWith('-setup.exe'))
   : [];
 if (installers.length === 0) {
-  console.error(`Kein NSIS-Installer für ${conf.productName} ${conf.version} gefunden. Zuerst "bun run build:installer" ausführen.`);
+  console.error(`No NSIS installer found for ${conf.productName} ${conf.version}. Run "bun run build:installer" first.`);
   process.exit(1);
 }
 const source = join(bundleDir, installers.sort()[0]);
 const signatureSource = `${source}.sig`;
 if (!existsSync(signatureSource)) {
-  console.error(`Signatur für ${installers[0]} fehlt. Ohne Signatur funktionieren Updates nicht.`);
+  console.error(`Signature for ${installers[0]} is missing. Updates do not work without a signature.`);
   process.exit(1);
 }
 const releaseDir = resolve(root, 'release');
