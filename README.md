@@ -25,7 +25,7 @@ Dieses Repository enthält den Quellcode, die Releases und den signierten Update
 
 ## Download
 
-Die neueste Version findest du auf der [Release-Seite](https://github.com/knne331/mini-converter-updates/releases/latest). Der Installer heißt `MiniConverter-Setup.exe` und ist etwa 32 MB groß.
+Die neueste Version findest du auf der [Release-Seite](https://github.com/knne331/mini-converter-updates/releases/latest). Der direkte Download heißt `MiniConverter-Setup.exe` und ist etwa 32 MB groß. Im Release liegt derselbe Installer zusätzlich mit Versionsname bei, aktuell `Mini-Converter-2.1.1-Setup.exe`.
 
 **[Mini Converter für Windows herunterladen](https://github.com/knne331/mini-converter-updates/releases/latest/download/MiniConverter-Setup.exe)**
 
@@ -35,7 +35,20 @@ Die neueste Version findest du auf der [Release-Seite](https://github.com/knne33
 - Fehlt Microsoft Edge WebView2, richtet das Setup die nötige Komponente ein.
 - Vorhandene Dateien werden beim Umwandeln nicht überschrieben. Mini Converter wählt dann einen freien Namen.
 
-Jedes Release enthält zusätzlich eine `SHA256SUMS.txt` zum Prüfen der Downloads. Die Dateien `latest.json` und `MiniConverter-Setup.exe.sig` gehören zur automatischen Aktualisierung.
+Jedes Release enthält eine `SHA256SUMS.txt` zum Prüfen der Downloads. Die Dateien `latest.json` und `MiniConverter-Setup.exe.sig` gehören zur automatischen Aktualisierung.
+
+### Hinweis zu Windows SmartScreen
+
+Der Installer hat keine Windows-Code-Signatur. Windows SmartScreen kann beim ersten Start deshalb eine Warnung wie „Windows hat den PC geschützt“ anzeigen. Prüfe die Datei in diesem Fall mit `SHA256SUMS.txt`. Stimmt der Wert, kannst du die Datei über „Weitere Informationen“ → „Trotzdem ausführen“ starten.
+
+Prüfsumme unter Windows:
+
+```powershell
+Get-FileHash .\MiniConverter-Setup.exe -Algorithm SHA256
+Get-Content .\SHA256SUMS.txt
+```
+
+Der Wert aus `Get-FileHash` muss mit dem Eintrag in `SHA256SUMS.txt` übereinstimmen. Die Update-Dateien für die automatische Aktualisierung sind separat signiert. Damit prüft die App, dass ein Update von diesem Projekt stammt.
 
 ## Funktionen
 
