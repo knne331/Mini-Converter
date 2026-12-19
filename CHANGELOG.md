@@ -1,22 +1,24 @@
-# Änderungsverlauf
+# Changelog
 
-## 2.1.1 – 19.12.2026
+## 2.1.1 – 2026-12-19
 
-### Behoben
+### Fixed
 
-- Das Explorer-Untermenü „Umwandeln in“ erscheint wieder im Rechtsklick-Menü. Unter Windows 11 liegt es unter „Weitere Optionen anzeigen“.
-- Das Release wird auch bereits installierten 2.1.0-Kopien über die Update-Suche angeboten.
+- The Explorer "Convert to" submenu appears again in the right-click menu. On Windows 11, it is under "Show more options".
+- The update is also offered to installed 2.1.0 copies via the update check.
 
-### Veröffentlicht
+### Repository and release
 
-- Quellcode, README, Screenshot, Lizenz und vollständige Release-Dateien im Repository ergänzt.
+- Published the source code, English README, screenshot, GPL license, changelog, and code-signing guide.
+- Renamed the repository to `Mini-Converter`. Update URLs and download links use the new repository name.
+- Added a versioned installer copy and `SHA256SUMS.txt` to the release.
 
-## 2.1.0 – 18.12.2026
+## 2.1.0 – 2026-12-18
 
-### Neu
+### New
 
-- Parallele Umwandlung: bis zu drei schnelle Dateien gleichzeitig.
-- Neues Untermenü im Explorer-Kontextmenü mit direkten Zielformaten wie „Als PNG umwandeln“.
-- Größe vorher → nachher pro Datei.
-- Zuletzt gewähltes Zielformat wird gemerkt; „Alle auf …“ setzt das Ziel für alle Dateien.
-- Automatische Updates mit signierten Installationsdateien.
+- Parallel conversion: up to three fast files at the same time.
+- New Explorer context submenu with direct target formats such as "Convert to PNG".
+- File size before → after for each file.
+- Last chosen target format is remembered; "Set all to…" sets the target for all files.
+- Automatic updates with signed installer files.

@@ -34,8 +34,8 @@
     "publisher": "Mini Converter",
     "copyright": "© 2026 Mini Converter",
     "category": "Utility",
-    "shortDescription": "Kleiner Datei-Konverter.",
-    "longDescription": "Mini Converter wandelt Bilder, PDFs, Videos, Audio, Texte, Untertitel und Datendateien lokal auf deinem PC um, ohne Upload und ohne Anmeldung.",
+    "shortDescription": "Small file converter.",
+    "longDescription": "Mini Converter converts images, PDFs, video, audio, text, subtitles and data files locally on your PC, without uploads or an account.",
     "icon": [
       "../build/icon.ico",
       "../build/icon.png"
@@ -59,7 +59,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI3MEMyODYyRjFFNzE1RUEKUldUcUZlZnhZaWdNSnlmSVFTd2xOSytKUFg1N0NPRUtvbUh2NjFGQ0tNWGp6UXpQR3ZudUwwc2cK",
       "endpoints": [
-        "https://github.com/knne331/mini-converter-updates/releases/latest/download/latest.json"
+        "https://github.com/knne331/Mini-Converter/releases/latest/download/latest.json"
       ],
       "windows": {
         "installMode": "passive"

@@ -20,9 +20,9 @@ if (!signature) {
 
 const baseUrl = (
   process.env.MINI_UPDATE_BASE_URL ||
-  `https://github.com/knne331/mini-converter-updates/releases/download/v${version}`
+  `https://github.com/knne331/Mini-Converter/releases/download/v${version}`
 ).replace(/\/+$/, '');
-const notes = process.env.MINI_UPDATE_NOTES || `Version ${version}: Explorer-Untermenü „Umwandeln in“ repariert.`;
+const notes = process.env.MINI_UPDATE_NOTES || `Version ${version}: Fixed the Explorer "Convert to" submenu.`;
 const manifest = {
   version,
   notes,
