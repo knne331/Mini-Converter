@@ -18,7 +18,7 @@ Mini Converter is maintained by one person, who holds all signing roles:
 - The Windows app executable is signed first. The NSIS installer is then built around the signed executable and signed in a second signing request.
 - Every signing request is approved manually in SignPath before SignPath signs the files.
 - Windows shows **SignPath Foundation** as the publisher of signed files. SignPath Foundation holds the signing certificate and private key.
-- The app's automatic updates use a separate minisign signature. The private key is stored only as a protected GitHub Actions secret and is not in the repository.
+- The app's automatic updates use a separate minisign signature. A local copy of the private key is kept in `src-tauri/keys/` outside Git, and a protected copy is stored as a GitHub Actions secret for release signing. The private key is never committed to the repository.
 - Signed files carry the product name `Mini Converter` and the release version.
 - The workflow and artifact configurations are in [`.github/workflows/signpath-release.yml`](.github/workflows/signpath-release.yml) and [`.signpath/artifact-configurations/`](.signpath/artifact-configurations/).
 
@@ -34,6 +34,6 @@ The app has no account, no ads, no paid content, and no paid tiers. Users can un
 
 ## What is signed
 
-The Windows code signature covers the installed `mini-converter.exe` and the NSIS installer (`MiniConverter-Setup.exe`). Automatic update files also have a separate signature stored in `MiniConverter-Setup.exe.sig` and `latest.json`.
+The Windows code signature covers the installed `mini-converter.exe` and the NSIS installer (`MiniConverter-Setup.exe`). Automatic update files also have a separate signature stored in `MiniConverter-Setup.exe.sig` and `latest.json`. The NSIS uninstaller is generated on the user's PC during installation; SignPath cannot sign inside the NSIS archive, so the generated uninstaller is not Authenticode-signed.
 
 The current 2.1.1 release was published before SignPath Foundation approval. Signed installers replace it after SignPath approves the project. See [docs/SIGNPATH_SETUP.md](docs/SIGNPATH_SETUP.md) for the setup steps and current status.

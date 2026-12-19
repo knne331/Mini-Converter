@@ -4,7 +4,7 @@
 
 ### New
 
-- Added the SignPath Foundation release-signing workflow in `.github/workflows/signpath-release.yml`. It signs the app executable, builds the NSIS installer around it, signs the installer, and creates the updater signature for the final installer.
+- Added the SignPath Foundation release-signing workflow in `.github/workflows/signpath-release.yml`. It signs the app executable, builds the NSIS installer around it, signs the installer, creates the updater signature for the final installer, and publishes the signed files to the GitHub release after approval.
 - Added SignPath artifact configurations for the app executable and the NSIS installer in `.signpath/artifact-configurations/`.
 - Added the public code signing policy (`CODE_SIGNING_POLICY.md`) and the SignPath Foundation setup guide (`docs/SIGNPATH_SETUP.md`).
 - Added `scripts/stage-release.mjs` to prepare the versioned installer copy, `latest.json`, and `SHA256SUMS.txt` for release uploads.

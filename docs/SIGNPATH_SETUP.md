@@ -6,7 +6,7 @@ This guide prepares and enables free Windows code signing through [SignPath Foun
 
 The signing pipeline is ready in this repository:
 
-- `.github/workflows/signpath-release.yml` builds the app on a GitHub-hosted Windows runner, submits the app executable and the installer to SignPath, verifies both Windows signatures, creates the updater signature for the final installer, and uploads the signed release files.
+- `.github/workflows/signpath-release.yml` builds the app on a GitHub-hosted Windows runner, submits the app executable and the installer to SignPath, verifies both Windows signatures, creates the updater signature for the final installer, and uploads the signed release files. For tag pushes, or when the manual run enables publishing, it also uploads the signed files to the GitHub release.
 - `.signpath/artifact-configurations/app-executable.xml` signs `mini-converter.exe` and checks the product name and version.
 - `.signpath/artifact-configurations/installer.xml` signs `MiniConverter-Setup.exe` and checks the product name and version.
 - `CODE_SIGNING_POLICY.md` contains the public code signing policy, team roles, and privacy policy.
@@ -18,7 +18,7 @@ Signing is **not active yet**. It needs three things outside this repository:
 2. The SignPath project, signing policy, artifact configurations, and CI user must exist.
 3. The GitHub repository must have the SignPath API token, organization ID, and updater signing key as secrets/variables.
 
-Do not publish the unsigned installer as a signed release. The workflow fails with a clear error until the secrets and variables are set.
+Do not present the unsigned installer as a signed release. The workflow fails with a clear error until the secrets and variables are set.
 
 ## 1. Prepare the GitHub account
 
@@ -83,7 +83,7 @@ The updater private key must be the same key whose public key is in `src-tauri/t
 ## 5. Run a signed build
 
 1. Open **Actions → Sign Windows release with SignPath → Run workflow**.
-2. Enter the release tag, for example `v2.1.1`. The tag must match the version in `src-tauri/tauri.conf.json` (`v` plus the version). You can also push a new version tag `v*`; the workflow starts automatically.
+2. Enter the release tag, for example `v2.1.1`. The tag must match the version in `src-tauri/tauri.conf.json` (`v` plus the version). Enable **publish_release** if the signed files should replace the assets in an existing release, or create the release if it is missing. You can also push a new version tag `v*`; the workflow starts automatically and publishes after signing.
 3. Watch the run. It stops twice and waits for approval:
    - First signing request: **app executable** (`mini-converter.exe`).
    - Second signing request: **NSIS installer** (`MiniConverter-Setup.exe`).
@@ -94,10 +94,13 @@ The updater private key must be the same key whose public key is in `src-tauri/t
    - Signs the final signed installer with the updater key (`tauri signer sign --app-version <version>`). This must happen after SignPath signing because Authenticode changes the installer bytes.
    - Generates `latest.json`, the versioned installer copy, and `SHA256SUMS.txt`.
    - Uploads the workflow artifact `Mini-Converter-<version>-signed`.
+   - When publishing is enabled (automatic for tag pushes, or the `publish_release` option for manual runs), downloads the artifact, verifies `SHA256SUMS.txt`, and uploads the five files to the GitHub release. An existing release gets its matching assets replaced with `--clobber`; a new release is created and marked as latest.
 
-## 6. Publish the signed release
+## 6. Check or publish the signed release
 
-Download the artifact `Mini-Converter-<version>-signed` from the workflow run. It contains five files:
+With publishing enabled, the workflow uploads the five files directly to the release. Check that the release is marked **Latest** and that `MiniConverter-Setup.exe`, `MiniConverter-Setup.exe.sig`, `Mini-Converter-<version>-Setup.exe`, `latest.json`, and `SHA256SUMS.txt` are present.
+
+For a manual upload, download the artifact `Mini-Converter-<version>-signed` from the workflow run. It contains five files:
 
 - `MiniConverter-Setup.exe`
 - `MiniConverter-Setup.exe.sig`
@@ -105,18 +108,18 @@ Download the artifact `Mini-Converter-<version>-signed` from the workflow run. I
 - `latest.json`
 - `SHA256SUMS.txt`
 
-Attach these five files to the GitHub release for the tag and mark the release as **Latest**. If the release already exists with old assets, remove the old assets first so that `latest.json` and the installer always match. Check `SHA256SUMS.txt` with `sha256sum -c SHA256SUMS.txt` and confirm the signature with:
+Attach these five files to the GitHub release for the tag and mark the release as **Latest**. Replace old assets with the same names; do not leave unsigned files beside signed files. Check `SHA256SUMS.txt` with `sha256sum -c SHA256SUMS.txt` and confirm the signature with:
 
 ```powershell
 Get-AuthenticodeSignature .\MiniConverter-Setup.exe | Format-List Status, StatusMessage, SignerCertificate, TimeStamperCertificate
 Get-AuthenticodeSignature "$env:LOCALAPPDATA\Mini Converter\mini-converter.exe" | Format-List Status, SignerCertificate
 ```
 
-After replacing release files, test the update from the previous version and check that the installed `mini-converter.exe` and the installer show a valid signature from `SignPath Foundation`. SmartScreen reputation still grows over time, even with a valid signature. Windows may show a warning on the first downloads.
+After replacing release files, test the update from the previous version and check that the installed `mini-converter.exe` and the installer show a valid signature from `SignPath Foundation`. SignPath signs the app executable and the installer, not the uninstaller that NSIS generates during installation. SmartScreen reputation still grows over time, even with a valid signature. Windows may show a warning on the first downloads.
 
 ## Troubleshooting
 
-- **"Missing GitHub Actions secret or variable"**: Add the entries from step 4. `SIGNPATH_ORGANIZATION_ID` must be a variable or secret in the repository; `SIGNPATH_API_TOKEN` must be a secret.
+- **"Missing GitHub Actions secret or variable"**: Add the entries from step 4. `SIGNPATH_ORGANIZATION_ID` must be a repository **variable** (`vars.SIGNPATH_ORGANIZATION_ID`); `SIGNPATH_API_TOKEN` must be a secret.
 - **SignPath rejects the artifact configuration**: Check that the SignPath project has the artifact configuration slugs `app-executable` and `installer`, and that the XML matches the files in `.signpath/artifact-configurations/`. Check that the product name is exactly `Mini Converter` and the version matches `tauri.conf.json`.
 - **Missing version parameter**: The workflow passes `version` from `src-tauri/tauri.conf.json`. The tag must be `v` plus that version.
 - **Approval timeout**: Each signing request waits up to 60 minutes. Approve both requests in SignPath, or re-run the workflow.

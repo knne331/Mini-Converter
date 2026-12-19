@@ -131,7 +131,7 @@ Free code signing provided by [SignPath.io](https://about.signpath.io/), certifi
 
 Mini Converter is a one-person open-source project. Releases are built by GitHub Actions on GitHub-hosted runners from this repository. Every signed release must be approved manually in SignPath before signing. Signed files carry the product name `Mini Converter` and the release version.
 
-Privacy: Mini Converter does not collect or send personal data, telemetry, analytics, or user files. File conversion runs locally. The app contacts GitHub only to check for updates and download them when the app starts or the user clicks **Updates**. During installation, Microsoft's WebView2 bootstrapper may download the WebView2 Runtime from Microsoft if it is missing. See [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) for the full policy and links to the privacy policies of third-party services.
+Privacy: Mini Converter converts files locally, collects no telemetry or user files, and contacts GitHub only for update checks and downloads. During installation, Microsoft's WebView2 bootstrapper may download the WebView2 Runtime from Microsoft if it is missing. See [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md) for the full policy and privacy links.
 
 ## Development and build
 
@@ -165,7 +165,7 @@ Both `build:installer` and `package` need a signing key because they create the 
 
 ### Publishing a new release
 
-For SignPath-signed releases, push a version tag (or run the **Sign Windows release with SignPath** workflow manually), approve both signing requests in SignPath, and upload the five files from the workflow artifact `Mini-Converter-<version>-signed` to the GitHub release. Full setup: [docs/SIGNPATH_SETUP.md](docs/SIGNPATH_SETUP.md).
+For SignPath-signed releases, push a version tag (or run the **Sign Windows release with SignPath** workflow manually and enable **publish_release**). After you approve both signing requests in SignPath, the workflow uploads the five signed files to the GitHub release, or creates the release and marks it as latest. Full setup: [docs/SIGNPATH_SETUP.md](docs/SIGNPATH_SETUP.md).
 
 Local unsigned builds use these steps:
 
