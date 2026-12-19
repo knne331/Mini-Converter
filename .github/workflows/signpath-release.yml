@@ -1,9 +1,11 @@
 name: Sign Windows release with SignPath
 
 on:
-  push:
-    tags:
-      - "v*"
+  # Manual start only until SignPath is configured, so tag pushes do not start
+  # failing runs. After setup, restore this trigger to publish on tags:
+  # push:
+  #   tags:
+  #     - "v*"
   workflow_dispatch:
     inputs:
       tag:

@@ -6,7 +6,7 @@ This guide prepares and enables free Windows code signing through [SignPath Foun
 
 The signing pipeline is ready in this repository:
 
-- `.github/workflows/signpath-release.yml` builds the app on a GitHub-hosted Windows runner, submits the app executable and the installer to SignPath, verifies both Windows signatures, creates the updater signature for the final installer, and uploads the signed release files. For tag pushes, or when the manual run enables publishing, it also uploads the signed files to the GitHub release.
+- `.github/workflows/signpath-release.yml` builds the app on a GitHub-hosted Windows runner, submits the app executable and the installer to SignPath, verifies both Windows signatures, creates the updater signature for the final installer, and uploads the signed release files. When the manual run enables publishing, it also uploads the signed files to the GitHub release.
 - `.signpath/artifact-configurations/app-executable.xml` signs `mini-converter.exe` and checks the product name and version.
 - `.signpath/artifact-configurations/installer.xml` signs `MiniConverter-Setup.exe` and checks the product name and version.
 - `CODE_SIGNING_POLICY.md` contains the public code signing policy, team roles, and privacy policy.
@@ -18,7 +18,7 @@ Signing is **not active yet**. It needs three things outside this repository:
 2. The SignPath project, signing policy, artifact configurations, and CI user must exist.
 3. The GitHub repository must have the SignPath API token, organization ID, and updater signing key as secrets/variables.
 
-Do not present the unsigned installer as a signed release. The workflow fails with a clear error until the secrets and variables are set.
+The workflow starts only manually until SignPath is configured. Tag pushes do not start it, so unfinished configuration cannot cause failed runs or failure emails. If you start it manually before the secrets and variables are set, the preflight step stops with a clear error. Do not present the unsigned installer as a signed release.
 
 ## 1. Prepare the GitHub account
 
@@ -83,7 +83,7 @@ The updater private key must be the same key whose public key is in `src-tauri/t
 ## 5. Run a signed build
 
 1. Open **Actions → Sign Windows release with SignPath → Run workflow**.
-2. Enter the release tag, for example `v2.1.1`. The tag must match the version in `src-tauri/tauri.conf.json` (`v` plus the version). Enable **publish_release** if the signed files should replace the assets in an existing release, or create the release if it is missing. You can also push a new version tag `v*`; the workflow starts automatically and publishes after signing.
+2. Enter the release tag, for example `v2.1.1`. The tag must match the version in `src-tauri/tauri.conf.json` (`v` plus the version). Enable **publish_release** if the signed files should replace the assets in an existing release, or create the release if it is missing. Tag pushes do not start the workflow until you re-enable the tag trigger after setup; see [Automatic tag releases after setup](#automatic-tag-releases-after-setup).
 3. Watch the run. It stops twice and waits for approval:
    - First signing request: **app executable** (`mini-converter.exe`).
    - Second signing request: **NSIS installer** (`MiniConverter-Setup.exe`).
@@ -94,7 +94,21 @@ The updater private key must be the same key whose public key is in `src-tauri/t
    - Signs the final signed installer with the updater key (`tauri signer sign --app-version <version>`). This must happen after SignPath signing because Authenticode changes the installer bytes.
    - Generates `latest.json`, the versioned installer copy, and `SHA256SUMS.txt`.
    - Uploads the workflow artifact `Mini-Converter-<version>-signed`.
-   - When publishing is enabled (automatic for tag pushes, or the `publish_release` option for manual runs), downloads the artifact, verifies `SHA256SUMS.txt`, and uploads the five files to the GitHub release. An existing release gets its matching assets replaced with `--clobber`; a new release is created and marked as latest.
+   - When publishing is enabled (the `publish_release` option for manual runs, or automatic for tag pushes after the tag trigger is re-enabled), downloads the artifact, verifies `SHA256SUMS.txt`, and uploads the five files to the GitHub release. An existing release gets its matching assets replaced with `--clobber`; a new release is created and marked as latest.
+
+### Automatic tag releases after setup
+
+The workflow is manual-only while SignPath is not configured, so tag pushes do not start failing runs or send failure emails. When SignPath signing works, add this trigger back to `.github/workflows/signpath-release.yml`:
+
+```yaml
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+```
+
+Keep the `workflow_dispatch` block already in the file below the added `push` block. After that, pushing a version tag starts the workflow, waits for both SignPath approvals, and publishes the signed files automatically. Remove the `push` trigger again if you want to stop automatic runs.
 
 ## 6. Check or publish the signed release
 

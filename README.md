@@ -165,7 +165,7 @@ Both `build:installer` and `package` need a signing key because they create the 
 
 ### Publishing a new release
 
-For SignPath-signed releases, push a version tag (or run the **Sign Windows release with SignPath** workflow manually and enable **publish_release**). After you approve both signing requests in SignPath, the workflow uploads the five signed files to the GitHub release, or creates the release and marks it as latest. Full setup: [docs/SIGNPATH_SETUP.md](docs/SIGNPATH_SETUP.md).
+For SignPath-signed releases, run the **Sign Windows release with SignPath** workflow manually and enable **publish_release**. The workflow does not run on tag pushes until you re-enable the tag trigger after SignPath setup; this avoids failed runs before the credentials exist. After you approve both signing requests in SignPath, the workflow uploads the five signed files to the GitHub release, or creates the release and marks it as latest. Full setup: [docs/SIGNPATH_SETUP.md](docs/SIGNPATH_SETUP.md).
 
 Local unsigned builds use these steps:
 
