@@ -18,7 +18,7 @@ Signing is **not active yet**. It needs three things outside this repository:
 2. The SignPath project, signing policy, artifact configurations, and CI user must exist.
 3. The GitHub repository must have the SignPath API token, organization ID, and updater signing key as secrets/variables.
 
-The workflow starts only manually until SignPath is configured. Tag pushes do not start it, so unfinished configuration cannot cause failed runs or failure emails. If you start it manually before the secrets and variables are set, the preflight step stops with a clear error. Do not present the unsigned installer as a signed release.
+The workflow starts only by manual dispatch. Tag pushes do not start it, so unfinished configuration cannot cause failed runs or failure emails. Automatic tag releases need one manual edit after SignPath setup: remove the leading `# ` from the three commented `push` lines under `on:` in the workflow (see [Automatic tag releases after setup](#automatic-tag-releases-after-setup)). If you start the workflow manually before the secrets and variables are set, the preflight step stops with a clear error. Do not present the unsigned installer as a signed release.
 
 ## 1. Prepare the GitHub account
 
@@ -83,7 +83,7 @@ The updater private key must be the same key whose public key is in `src-tauri/t
 ## 5. Run a signed build
 
 1. Open **Actions → Sign Windows release with SignPath → Run workflow**.
-2. Enter the release tag, for example `v2.1.1`. The tag must match the version in `src-tauri/tauri.conf.json` (`v` plus the version). Enable **publish_release** if the signed files should replace the assets in an existing release, or create the release if it is missing. Tag pushes do not start the workflow until you re-enable the tag trigger after setup; see [Automatic tag releases after setup](#automatic-tag-releases-after-setup).
+2. Enter the release tag, for example `v2.1.1`. The tag must match the version in `src-tauri/tauri.conf.json` (`v` plus the version). Enable **publish_release** if the signed files should replace the assets in an existing release, or create the release if it is missing. Tag pushes do not start the workflow until you uncomment the tag trigger after setup; see [Automatic tag releases after setup](#automatic-tag-releases-after-setup).
 3. Watch the run. It stops twice and waits for approval:
    - First signing request: **app executable** (`mini-converter.exe`).
    - Second signing request: **NSIS installer** (`MiniConverter-Setup.exe`).
@@ -98,17 +98,15 @@ The updater private key must be the same key whose public key is in `src-tauri/t
 
 ### Automatic tag releases after setup
 
-The workflow is manual-only while SignPath is not configured, so tag pushes do not start failing runs or send failure emails. When SignPath signing works, add this trigger back to `.github/workflows/signpath-release.yml`:
+The workflow is manual-only until you restore the tag trigger, so tag pushes do not start failing runs or send failure emails. When SignPath signing works, open `.github/workflows/signpath-release.yml` and remove the leading `# ` from these three commented lines under `on:`:
 
 ```yaml
-on:
   push:
     tags:
       - "v*"
-  workflow_dispatch:
 ```
 
-Keep the `workflow_dispatch` block already in the file below the added `push` block. After that, pushing a version tag starts the workflow, waits for both SignPath approvals, and publishes the signed files automatically. Remove the `push` trigger again if you want to stop automatic runs.
+The three lines already exist as comments above the `workflow_dispatch:` block, so no other edit is needed. After that, pushing a version tag starts the workflow, waits for both SignPath approvals, and publishes the signed files automatically. Add `# ` back to the three lines if you want to stop automatic runs.
 
 ## 6. Check or publish the signed release
 

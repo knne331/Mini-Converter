@@ -1,8 +1,9 @@
 name: Sign Windows release with SignPath
 
 on:
-  # Manual start only until SignPath is configured, so tag pushes do not start
-  # failing runs. After setup, restore this trigger to publish on tags:
+  # Manual start only until SignPath is set up and the tag trigger is restored,
+  # so tag pushes do not start failing runs. After setup, remove the leading
+  # "# " from the three lines below to run automatically on version tags:
   # push:
   #   tags:
   #     - "v*"
@@ -238,6 +239,7 @@ jobs:
   publish:
     name: Publish signed release
     needs: sign
+    # Keep the push branch so automatic publishing works if the tag trigger is restored.
     if: ${{ github.event_name == 'push' || inputs.publish_release }}
     runs-on: windows-latest
     permissions:
