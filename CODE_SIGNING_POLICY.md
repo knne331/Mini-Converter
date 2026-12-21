@@ -36,4 +36,4 @@ The app has no account, no ads, no paid content, and no paid tiers. Users can un
 
 The Windows code signature covers the installed `mini-converter.exe` and the NSIS installer (`MiniConverter-Setup.exe`). Automatic update files also have a separate signature stored in `MiniConverter-Setup.exe.sig` and `latest.json`. The NSIS uninstaller is generated on the user's PC during installation; SignPath cannot sign inside the NSIS archive, so the generated uninstaller is not Authenticode-signed.
 
-The current 2.1.1 release was published before SignPath Foundation approval. Signed installers replace it after SignPath approves the project. See [docs/SIGNPATH_SETUP.md](docs/SIGNPATH_SETUP.md) for the setup steps and current status.
+The current 2.2.0 release was published before SignPath Foundation approval. Signed installers replace it after SignPath approves the project. See [docs/SIGNPATH_SETUP.md](docs/SIGNPATH_SETUP.md) for the setup steps and current status.

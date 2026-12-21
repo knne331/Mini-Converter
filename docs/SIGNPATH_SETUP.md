@@ -56,7 +56,7 @@ After SignPath accepts the project:
    - `app-executable` from `.signpath/artifact-configurations/app-executable.xml`
    - `installer` from `.signpath/artifact-configurations/installer.xml`
 
-   The XML files assume `actions/upload-artifact` stores each file in a ZIP archive, which is the default. The version parameter must be the app version from `src-tauri/tauri.conf.json` (for example `2.1.1`).
+   The XML files assume `actions/upload-artifact` stores each file in a ZIP archive, which is the default. The version parameter must be the app version from `src-tauri/tauri.conf.json` (for example `2.2.0`).
 6. Confirm the signing policy uses GitHub-hosted runners and manual approval. The workflow waits up to 60 minutes for each approval.
 7. Create a CI user in the SignPath organization with the **submitter** role on the `release-signing` policy, then create an API token for that user. The token is displayed only once.
 8. Copy the SignPath **Organization ID** (a GUID). You can find it in the organization settings or by clicking the organization name.
@@ -83,7 +83,7 @@ The updater private key must be the same key whose public key is in `src-tauri/t
 ## 5. Run a signed build
 
 1. Open **Actions → Sign Windows release with SignPath → Run workflow**.
-2. Enter the release tag, for example `v2.1.1`. The tag must match the version in `src-tauri/tauri.conf.json` (`v` plus the version). Enable **publish_release** if the signed files should replace the assets in an existing release, or create the release if it is missing. Tag pushes do not start the workflow until you uncomment the tag trigger after setup; see [Automatic tag releases after setup](#automatic-tag-releases-after-setup).
+2. Enter the release tag, for example `v2.2.0`. The tag must match the version in `src-tauri/tauri.conf.json` (`v` plus the version). Enable **publish_release** if the signed files should replace the assets in an existing release, or create the release if it is missing. Tag pushes do not start the workflow until you uncomment the tag trigger after setup; see [Automatic tag releases after setup](#automatic-tag-releases-after-setup).
 3. Watch the run. It stops twice and waits for approval:
    - First signing request: **app executable** (`mini-converter.exe`).
    - Second signing request: **NSIS installer** (`MiniConverter-Setup.exe`).

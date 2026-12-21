@@ -22,7 +22,7 @@ const baseUrl = (
   process.env.MINI_UPDATE_BASE_URL ||
   `https://github.com/knne331/Mini-Converter/releases/download/v${version}`
 ).replace(/\/+$/, '');
-const notes = process.env.MINI_UPDATE_NOTES || `Version ${version}: Fixed the Explorer "Convert to" submenu.`;
+const notes = process.env.MINI_UPDATE_NOTES || `Version ${version}: See the GitHub release notes.`;
 const manifest = {
   version,
   notes,

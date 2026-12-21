@@ -29,7 +29,7 @@ Dieses Repository enthält den Quellcode, die Releases und den signierten Update
 
 ## Download
 
-Hol dir die neueste Version auf der [Release-Seite](https://github.com/knne331/Mini-Converter/releases/latest). Der direkte Download heißt `MiniConverter-Setup.exe` und ist etwa 32 MB groß. Jedes Release enthält außerdem denselben Installer mit einer Versionsnummer im Namen, derzeit `Mini-Converter-2.1.1-Setup.exe`.
+Hol dir die neueste Version auf der [Release-Seite](https://github.com/knne331/Mini-Converter/releases/latest). Der direkte Download heißt `MiniConverter-Setup.exe` und ist etwa 32 MB groß. Jedes Release enthält außerdem denselben Installer mit einer Versionsnummer im Namen, derzeit `Mini-Converter-2.2.0-Setup.exe`.
 
 **[Mini Converter für Windows herunterladen](https://github.com/knne331/Mini-Converter/releases/latest/download/MiniConverter-Setup.exe)**
 
@@ -43,7 +43,7 @@ Jedes Release enthält eine `SHA256SUMS.txt`, um Downloads zu prüfen. Die Datei
 
 ### Windows-SmartScreen-Hinweis
 
-Der Installer 2.1.1 hat noch keine Windows-Codesignatur. Windows SmartScreen kann beim ersten Start eine Warnung wie „Windows hat Ihren PC geschützt“ anzeigen. Das Repository enthält den SignPath-Foundation-Workflow; signierte Installer werden veröffentlicht, sobald SignPath das Projekt freigibt. Prüfe die Datei mit `SHA256SUMS.txt`, wenn eine Warnung erscheint. Wenn der Hash übereinstimmt, starte die Datei über „Weitere Informationen“ → „Trotzdem ausführen“.
+Der Installer 2.2.0 hat noch keine Windows-Codesignatur. Windows SmartScreen kann beim ersten Start eine Warnung wie „Windows hat Ihren PC geschützt“ anzeigen. Das Repository enthält den SignPath-Foundation-Workflow; signierte Installer werden veröffentlicht, sobald SignPath das Projekt freigibt. Prüfe die Datei mit `SHA256SUMS.txt`, wenn eine Warnung erscheint. Wenn der Hash übereinstimmt, starte die Datei über „Weitere Informationen“ → „Trotzdem ausführen“.
 
 Prüfsumme unter Windows prüfen:
 

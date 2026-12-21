@@ -1,6 +1,6 @@
 [package]
 name = "mini-converter"
-version = "2.1.1"
+version = "2.2.0"
 description = "Small file converter."
 authors = ["Mini Converter"]
 license = "GPL-3.0-or-later"

@@ -2663,7 +2663,7 @@ checksum = "d5848f5a9e8117cf94f2f90faac24a87ff81600ff8628c1e3deaab572e76bfa1"
 
 [[package]]
 name = "mini-converter"
-version = "2.1.1"
+version = "2.2.0"
 dependencies = [
  "encoding_rs",
  "flate2",

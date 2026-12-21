@@ -29,7 +29,7 @@ This repository contains the source code, releases, and the signed update channe
 
 ## Download
 
-Get the latest version from the [Releases page](https://github.com/knne331/Mini-Converter/releases/latest). The direct download is called `MiniConverter-Setup.exe` and is about 32 MB. Each release also includes the same installer with a versioned name, currently `Mini-Converter-2.1.1-Setup.exe`.
+Get the latest version from the [Releases page](https://github.com/knne331/Mini-Converter/releases/latest). The direct download is called `MiniConverter-Setup.exe` and is about 32 MB. Each release also includes the same installer with a versioned name, currently `Mini-Converter-2.2.0-Setup.exe`.
 
 **[Download Mini Converter for Windows](https://github.com/knne331/Mini-Converter/releases/latest/download/MiniConverter-Setup.exe)**
 
@@ -43,7 +43,7 @@ Every release includes a `SHA256SUMS.txt` file to verify downloads. The files `l
 
 ### Windows SmartScreen note
 
-The 2.1.1 installer does not have a Windows code signature yet. Windows SmartScreen may show a warning such as "Windows protected your PC" on first launch. The repository contains the SignPath Foundation signing workflow; signed installers will be published after SignPath approves the project. Check the file with `SHA256SUMS.txt` if a warning appears. If the hash matches, start the file via "More info" → "Run anyway".
+The 2.2.0 installer does not have a Windows code signature yet. Windows SmartScreen may show a warning such as "Windows protected your PC" on first launch. The repository contains the SignPath Foundation signing workflow; signed installers will be published after SignPath approves the project. Check the file with `SHA256SUMS.txt` if a warning appears. If the hash matches, start the file via "More info" → "Run anyway".
 
 Check the checksum on Windows:
 

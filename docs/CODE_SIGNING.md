@@ -4,7 +4,7 @@ This guide explains what is needed to sign Mini Converter with a Windows code si
 
 ## Current status
 
-- The current 2.1.1 installer and app binary do not have an Authenticode signature yet. Windows SmartScreen can therefore show a warning on first launch. The repository contains the ready SignPath Foundation workflow; signing becomes active after SignPath approves the project and the repository secrets are configured.
+- The current 2.2.0 installer and app binary do not have an Authenticode signature yet. Windows SmartScreen can therefore show a warning on first launch. The repository contains the ready SignPath Foundation workflow; signing becomes active after SignPath approves the project and the repository secrets are configured.
 - Automatic updates already use a separate minisign signature. This signature protects the update channel but is not a Windows code signature.
 - Users can verify downloads with `SHA256SUMS.txt`. See the README for instructions.
 

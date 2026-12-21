@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to sign, for example v2.1.2"
+        description: "Release tag to sign, for example v2.2.0"
         required: true
         type: string
       update_notes:
