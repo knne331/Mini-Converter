@@ -1,6 +1,7 @@
 //! Tauri commands: dialogs, file description, conversions, saving and the formats window.
 
 use crate::convert;
+use crate::i18n::tr;
 use crate::formats::{
     self, format_label, normalize_format, CATEGORY_IDS,
 };
@@ -83,17 +84,17 @@ fn resolve_absolute(path: &Path) -> Result<PathBuf, String> {
 /// Only files inside the app's temp root may be saved.
 fn resolve_temp_file(candidate: &str) -> Result<PathBuf, String> {
     if candidate.is_empty() {
-        return Err("Ungültiger Dateipfad.".to_string());
+        return Err(tr("Ungültiger Dateipfad.", "Invalid file path.").to_string());
     }
     let target = resolve_absolute(Path::new(candidate))?;
     let root = convert::temp_root();
     let _ = std::fs::create_dir_all(&root);
     let root_canon =
-        std::fs::canonicalize(&root).map_err(|_| "Ungültiger Dateipfad.".to_string())?;
+        std::fs::canonicalize(&root).map_err(|_| tr("Ungültiger Dateipfad.", "Invalid file path.").to_string())?;
     let target_canon =
-        std::fs::canonicalize(&target).map_err(|_| "Ungültiger Dateipfad.".to_string())?;
+        std::fs::canonicalize(&target).map_err(|_| tr("Ungültiger Dateipfad.", "Invalid file path.").to_string())?;
     if target_canon == root_canon || !target_canon.starts_with(&root_canon) {
-        return Err("Ungültiger Dateipfad.".to_string());
+        return Err(tr("Ungültiger Dateipfad.", "Invalid file path.").to_string());
     }
     Ok(target)
 }
@@ -110,9 +111,9 @@ pub async fn select_files() -> SelectFilesResult {
         }
     }
     let dialog = rfd::AsyncFileDialog::new()
-        .set_title("Dateien auswählen")
-        .add_filter("Unterstützte Dateien", &extensions)
-        .add_filter("Alle Dateien", &["*"]);
+        .set_title(tr("Dateien auswählen", "Select files"))
+        .add_filter(tr("Unterstützte Dateien", "Supported files"), &extensions)
+        .add_filter(tr("Alle Dateien", "All files"), &["*"]);
     let Some(handles) = dialog.pick_files().await else {
         return SelectFilesResult::Canceled;
     };
@@ -312,7 +313,7 @@ pub async fn open_formats(app: AppHandle) -> Result<(), String> {
         return Ok(());
     }
     let window = WebviewWindowBuilder::new(&app, "formats", WebviewUrl::App("index.html".into()))
-        .title("Unterstützte Formate")
+        .title(tr("Unterstützte Formate", "Supported formats"))
         .inner_size(FORMATS_INNER_SIZE.0, FORMATS_INNER_SIZE.1)
         .min_inner_size(FORMATS_MIN_INNER_SIZE.0, FORMATS_MIN_INNER_SIZE.1)
         .visible(false)
@@ -324,6 +325,15 @@ pub async fn open_formats(app: AppHandle) -> Result<(), String> {
         return Err(error.to_string());
     }
     Ok(())
+}
+
+#[tauri::command]
+pub fn set_language(app: AppHandle, language: String) {
+    crate::i18n::set_language(&language);
+    if let Some(window) = app.get_webview_window("formats") {
+        let _ = window.set_title(tr("Unterstützte Formate", "Supported formats"));
+    }
+    let _ = app.emit("mini:language", language);
 }
 
 #[tauri::command]
@@ -356,7 +366,13 @@ pub async fn convert_file(app: AppHandle, request: ConvertRequest) -> ConvertRes
             id,
             ok: false,
             outputs: None,
-            error: Some("Bei der Umwandlung ist ein unerwarteter Fehler aufgetreten.".to_string()),
+            error: Some(
+                tr(
+                    "Bei der Umwandlung ist ein unerwarteter Fehler aufgetreten.",
+                    "An unexpected error occurred during conversion.",
+                )
+                .to_string(),
+            ),
             meta: None,
         },
     }
@@ -370,11 +386,11 @@ pub fn cancel_conversion() {
 #[tauri::command]
 pub fn reveal_in_explorer(path: String) -> Result<(), String> {
     if path.is_empty() {
-        return Err("Kein Speicherort vorhanden.".to_string());
+        return Err(tr("Kein Speicherort vorhanden.", "No save location available.").to_string());
     }
     let target = resolve_absolute(Path::new(&path))?;
     let info = std::fs::metadata(&target)
-        .map_err(|_| "Der Speicherort wurde nicht gefunden.".to_string())?;
+        .map_err(|_| tr("Der Speicherort wurde nicht gefunden.", "The save location was not found.").to_string())?;
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -391,7 +407,7 @@ pub fn reveal_in_explorer(path: String) -> Result<(), String> {
     #[cfg(not(windows))]
     {
         let _ = info;
-        Err("Der Explorer ist nur unter Windows verfügbar.".to_string())
+        Err(tr("Der Explorer ist nur unter Windows verfügbar.", "Explorer is only available on Windows.").to_string())
     }
 }
 
@@ -498,7 +514,9 @@ fn copy_checked_items(
         }
     }
     if count == 0 {
-        return Err("Keine Datei konnte gespeichert werden.".to_string());
+        return Err(
+            tr("Keine Datei konnte gespeichert werden.", "No file could be saved.").to_string(),
+        );
     }
     cleanup_saved_job_dirs(&saved_sources, &failed_sources);
     let folder_result = first_path
@@ -520,9 +538,9 @@ pub async fn save_output(
     app: AppHandle,
     start_dir: Option<String>,
 ) -> Result<SaveResult, String> {
-    let mut checked = checked_temp_items(vec![output], "Die Datei wurde nicht gefunden.")?;
+    let mut checked = checked_temp_items(vec![output], tr("Die Datei wurde nicht gefunden.", "The file was not found."))?;
     let Some((source, raw_name, directory)) = checked.pop() else {
-        return Err("Die Datei wurde nicht gefunden.".to_string());
+        return Err(tr("Die Datei wurde nicht gefunden.", "The file was not found.").to_string());
     };
     let suggested_name = sanitize_output_name(&raw_name);
     if let Some(folder) = directory {
@@ -539,11 +557,15 @@ pub async fn save_output(
         ext = ext_dot.trim_start_matches('.').to_lowercase();
     }
     let mut dialog = rfd::AsyncFileDialog::new()
-        .set_title("Datei speichern")
+        .set_title(tr("Datei speichern", "Save file"))
         .set_directory(existing_start_dir(start_dir, &app))
         .set_file_name(&suggested_name);
     if !ext.is_empty() {
-        let filter_name = format!("{}-Datei", format_label(&ext));
+        let filter_name = if crate::i18n::is_english() {
+            format!("{} file", format_label(&ext))
+        } else {
+            format!("{}-Datei", format_label(&ext))
+        };
         dialog = dialog.add_filter(filter_name, &[ext.as_str()]);
     }
 
@@ -571,23 +593,26 @@ pub async fn save_outputs(
     start_dir: Option<String>,
 ) -> Result<SaveResult, String> {
     if outputs.is_empty() {
-        return Err("Keine Dateien zum Speichern.".to_string());
+        return Err(tr("Keine Dateien zum Speichern.", "No files to save.").to_string());
     }
-    let checked = checked_temp_items(outputs, "Eine der Dateien wurde nicht gefunden.")?;
+    let checked = checked_temp_items(
+        outputs,
+        tr("Eine der Dateien wurde nicht gefunden.", "One of the files was not found."),
+    )?;
     if checked.is_empty() {
-        return Err("Keine Dateien zum Speichern.".to_string());
+        return Err(tr("Keine Dateien zum Speichern.", "No files to save.").to_string());
     }
     let has_direct = checked.iter().any(|(_, _, directory)| directory.is_some());
     let all_direct = checked.iter().all(|(_, _, directory)| directory.is_some());
     if has_direct && !all_direct {
-        return Err("Ungültige Speicherauswahl.".to_string());
+        return Err(tr("Ungültige Speicherauswahl.", "Invalid save selection.").to_string());
     }
 
     let dialog_folder = if all_direct {
         None
     } else {
         let dialog = rfd::AsyncFileDialog::new()
-            .set_title("Zielordner wählen")
+            .set_title(tr("Zielordner wählen", "Choose destination folder"))
             .set_directory(existing_start_dir(start_dir, &app));
         let Some(handle) = dialog.pick_folder().await else {
             return Ok(SaveResult::default());

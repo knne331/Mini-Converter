@@ -9,6 +9,7 @@ mod entities;
 mod error;
 mod ffmpeg;
 mod formats;
+mod i18n;
 mod imaging;
 mod media;
 mod names;
@@ -80,7 +81,8 @@ fn main() {
             commands::save_output,
             commands::save_outputs,
             commands::reveal_in_explorer,
-            commands::open_formats
+            commands::open_formats,
+            commands::set_language
         ]);
 
     let app = builder

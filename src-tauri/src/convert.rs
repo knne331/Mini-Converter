@@ -4,6 +4,7 @@ use crate::audio;
 use crate::data;
 use crate::error::{friendly_error, AppError};
 use crate::formats::{category_for_format, normalize_format, output_options_for};
+use crate::i18n::tr;
 use crate::imaging;
 use crate::names::{basename, sanitize_base_name, strip_extension};
 use crate::pdf;
@@ -30,7 +31,7 @@ pub fn is_cancelled() -> bool {
 
 pub(crate) fn ensure_not_cancelled() -> Result<(), AppError> {
     if is_cancelled() {
-        Err(AppError::user("Umwandlung abgebrochen."))
+        Err(AppError::user(tr("Umwandlung abgebrochen.", "Conversion canceled.")))
     } else {
         Ok(())
     }
@@ -159,9 +160,10 @@ fn convert_image_to_pdf(
         Ok(loaded) => loaded,
         Err(AppError::User(message)) => return Err(AppError::user(message)),
         Err(AppError::Other(_)) => {
-            return Err(AppError::user(
+            return Err(AppError::user(tr(
                 "Das Bild konnte nicht gelesen werden. Möglicherweise ist es beschädigt.",
-            ));
+                "The image could not be read. It may be damaged.",
+            )));
         }
     };
     ensure_not_cancelled()?;
@@ -232,15 +234,22 @@ fn run_conversion(
     let target_format = normalize_format(&request.target_format);
 
     if category_for_format(&input_format) != Some(category) {
-        return Err(AppError::user(
+        return Err(AppError::user(tr(
             "Dieses Ausgangsformat passt nicht zum gewählten Bereich.",
-        ));
+            "This input format does not match the selected category.",
+        )));
     }
     if !output_options_for(category, &input_format).contains(&target_format.as_str()) {
-        return Err(AppError::user("Diese Umwandlung wird nicht unterstützt."));
+        return Err(AppError::user(tr(
+            "Diese Umwandlung wird nicht unterstützt.",
+            "This conversion is not supported.",
+        )));
     }
     if request.path.is_empty() {
-        return Err(AppError::user("Die Datei wurde nicht gefunden."));
+        return Err(AppError::user(tr(
+            "Die Datei wurde nicht gefunden.",
+            "The file was not found.",
+        )));
     }
 
     let input_path = std::path::PathBuf::from(&request.path);
@@ -248,9 +257,10 @@ fn run_conversion(
         .map(|meta| meta.is_file())
         .unwrap_or(false);
     if !is_file {
-        return Err(AppError::user(
+        return Err(AppError::user(tr(
             "Die Datei wurde nicht gefunden. Wurde sie verschoben oder umbenannt?",
-        ));
+            "The file was not found. Was it moved or renamed?",
+        )));
     }
 
     let settings = Settings::normalize(request.settings.as_ref());
@@ -379,7 +389,7 @@ fn run_conversion(
 pub fn convert_file(request: ConvertRequest, emit: &dyn Fn(u8, Option<&str>)) -> ConvertResult {
     let id = request.id.clone();
     if !valid_id(&id) {
-        return failure(id, "Ungültige Anfrage.");
+        return failure(id, tr("Ungültige Anfrage.", "Invalid request."));
     }
 
     let mut job_dir: Option<std::path::PathBuf> = None;
@@ -388,7 +398,7 @@ pub fn convert_file(request: ConvertRequest, emit: &dyn Fn(u8, Option<&str>)) ->
         if let Some(dir) = job_dir {
             let _ = std::fs::remove_dir_all(dir);
         }
-        return failure(id, "Umwandlung abgebrochen.");
+        return failure(id, tr("Umwandlung abgebrochen.", "Conversion canceled."));
     }
     match result {
         Ok((outputs, meta)) => ConvertResult {

@@ -3,6 +3,7 @@
 use crate::data::decode_text_bytes;
 use crate::entities;
 use crate::error::AppError;
+use crate::i18n::tr;
 use crate::names::natural_compare;
 use crate::zip::read_zip;
 use encoding_rs::WINDOWS_1252;
@@ -498,7 +499,10 @@ fn push_chapter(files: &HashMap<String, Vec<u8>>, name: &str, chapters: &mut Vec
 
 fn epub_to_text(buffer: &[u8]) -> Result<String, AppError> {
     let files = read_zip(buffer).map_err(|_| {
-        AppError::user("Die EPUB-Datei konnte nicht gelesen werden. Möglicherweise ist sie beschädigt.")
+        AppError::user(tr(
+            "Die EPUB-Datei konnte nicht gelesen werden. Möglicherweise ist sie beschädigt.",
+            "The EPUB file could not be read. It may be damaged.",
+        ))
     })?;
     let mut chapters: Vec<String> = Vec::new();
 
@@ -570,16 +574,20 @@ fn epub_to_text(buffer: &[u8]) -> Result<String, AppError> {
     }
 
     if chapters.is_empty() {
-        return Err(AppError::user("Die EPUB-Datei enthält keinen lesbaren Text."));
+        return Err(AppError::user(tr(
+            "Die EPUB-Datei enthält keinen lesbaren Text.",
+            "The EPUB file contains no readable text.",
+        )));
     }
     Ok(chapters.join("\n"))
 }
 
 fn pptx_to_text(buffer: &[u8]) -> Result<String, AppError> {
     let files = read_zip(buffer).map_err(|_| {
-        AppError::user(
+        AppError::user(tr(
             "Die PowerPoint-Datei konnte nicht gelesen werden. Möglicherweise ist sie beschädigt oder kein PPTX.",
-        )
+            "The PowerPoint file could not be read. It may be damaged or not a PPTX.",
+        ))
     })?;
     let mut slides: Vec<(String, u32)> = files
         .keys()
@@ -592,9 +600,10 @@ fn pptx_to_text(buffer: &[u8]) -> Result<String, AppError> {
         .collect();
     slides.sort_by_key(|(_, index)| *index);
     if slides.is_empty() {
-        return Err(AppError::user(
+        return Err(AppError::user(tr(
             "Die PowerPoint-Datei enthält keine lesbaren Folien.",
-        ));
+            "The PowerPoint file contains no readable slides.",
+        )));
     }
 
     let mut parts: Vec<String> = Vec::new();
@@ -616,9 +625,10 @@ fn pptx_to_text(buffer: &[u8]) -> Result<String, AppError> {
         }
     }
     if parts.is_empty() {
-        return Err(AppError::user(
+        return Err(AppError::user(tr(
             "Die PowerPoint-Datei enthält keinen lesbaren Text.",
-        ));
+            "The PowerPoint file contains no readable text.",
+        )));
     }
     Ok(parts.join("\n"))
 }
@@ -634,7 +644,10 @@ fn load_source_text(buffer: &[u8], input: &str) -> Result<(String, bool), AppErr
         let xml = extract_zip_entry(
             buffer,
             "word/document.xml",
-            "Die Word-Datei konnte nicht gelesen werden. Möglicherweise ist sie beschädigt oder kein DOCX.",
+            tr(
+                "Die Word-Datei konnte nicht gelesen werden. Möglicherweise ist sie beschädigt oder kein DOCX.",
+                "The Word file could not be read. It may be damaged or not a DOCX.",
+            ),
         )?;
         return Ok((docx_to_text(&xml), false));
     }
@@ -642,7 +655,10 @@ fn load_source_text(buffer: &[u8], input: &str) -> Result<(String, bool), AppErr
         let xml = extract_zip_entry(
             buffer,
             "content.xml",
-            "Die OpenDocument-Datei konnte nicht gelesen werden. Möglicherweise ist sie beschädigt oder kein ODT.",
+            tr(
+                "Die OpenDocument-Datei konnte nicht gelesen werden. Möglicherweise ist sie beschädigt oder kein ODT.",
+                "The OpenDocument file could not be read. It may be damaged or not an ODT.",
+            ),
         )?;
         return Ok((odt_to_text(&xml), false));
     }
@@ -692,9 +708,10 @@ pub fn convert_text(
             text_to_html(&source_text, base_name)
         }
     } else {
-        return Err(AppError::user(
+        return Err(AppError::user(tr(
             "Dieses Textformat wird als Ziel nicht unterstützt.",
-        ));
+            "This text format is not supported as a target.",
+        )));
     };
 
     let destination = out_dir.join(format!("{base_name}.{target}"));

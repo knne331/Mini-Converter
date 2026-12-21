@@ -65,6 +65,7 @@ Der Wert von `Get-FileHash` muss mit dem Eintrag in `SHA256SUMS.txt` übereinsti
 - **Explorer-Menü:** Rechtsklick auf eine Datei → **Mit Mini Converter umwandeln** öffnet die App. Das Untermenü **Umwandeln in** bietet direkte Ziele wie „Als PNG umwandeln“. Unter Windows 11 findest du diese Einträge unter **Weitere Optionen anzeigen**.
 - **Automatische Updates:** Die App prüft beim Start und über die Schaltfläche **Updates** auf neue Versionen. Updates sind signiert und werden aus diesem Repository geladen.
 - **Befehlszeile:** Dateien ohne Fenster umwandeln, zum Beispiel für Stapelverarbeitung oder andere Programme.
+- **Deutsch und Englisch:** Über die kleine Zahnrad-Schaltfläche unten rechts wechselst du Oberfläche und Meldungen zwischen Deutsch und Englisch um. Mini Converter merkt sich die Auswahl.
 - **Keine Werbung und keine bezahlten Inhalte:** Jede Funktion ist kostenlos. Es gibt keine Werbung, keine Bezahltarife und kein Konto.
 - **In Rust geschrieben:** Die Umwandlungs-Engine und das Backend sind in Rust geschrieben – für schnelle, optimierte Leistung und effiziente Nutzung der Systemressourcen.
 

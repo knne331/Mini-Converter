@@ -7,6 +7,7 @@ import type {
   SaveResult,
   SelectFilesResult,
 } from '../../shared/types';
+import type { Language } from './i18n';
 
 interface MiniApi {
   selectFiles: () => Promise<SelectFilesResult>;
@@ -20,6 +21,7 @@ interface MiniApi {
   saveOutputs: (outputs: SaveItem[], startDir?: string) => Promise<SaveResult>;
   revealInExplorer: (path: string) => Promise<void>;
   openFormats: () => Promise<void>;
+  setLanguage: (language: Language) => Promise<void>;
 }
 
 declare global {

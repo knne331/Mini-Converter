@@ -65,6 +65,7 @@ The value from `Get-FileHash` must match the entry in `SHA256SUMS.txt`. The upda
 - **Explorer menu:** Right-click a file → **Convert with Mini Converter** opens the app. The **Convert to** submenu offers direct targets such as "Convert to PNG". On Windows 11, find these entries under **Show more options**.
 - **Automatic updates:** The app checks for new versions on startup and via the **Updates** button. Updates are signed and downloaded from this repository.
 - **Command line:** Convert files without a window, for example for batches or other programs.
+- **German and English:** Use the small gear button in the bottom-right corner to switch the interface and messages between German and English. Mini Converter remembers the choice.
 - **No ads and no paid content:** Every feature is free. There are no ads, no paid tiers, and no account.
 - **Written in Rust:** The conversion engine and backend are built in Rust for fast, optimized performance and efficient use of system resources.
 

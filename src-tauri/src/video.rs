@@ -8,6 +8,7 @@ use crate::audio::{
 };
 use crate::error::AppError;
 use crate::ffmpeg::ffmpeg_path;
+use crate::i18n::tr;
 use crate::media::{probe_media, run_ffmpeg_job, MediaInfo};
 use std::cell::Cell;
 use std::ffi::OsString;
@@ -140,9 +141,10 @@ fn video_encode_args(target: &str, info: &MediaInfo) -> Result<Vec<String>, AppE
         ],
         "ogv" => vec!["-c:v".into(), "libtheora".into(), "-q:v".into(), "9".into()],
         _ => {
-            return Err(AppError::user(
+            return Err(AppError::user(tr(
                 "Dieses Videoformat wird als Ziel nicht unterstützt.",
-            ))
+                "This video format is not supported as a target.",
+            )))
         }
     };
     Ok(args)
@@ -372,7 +374,10 @@ fn video_error_message(stderr: &str) -> &'static str {
         || lower.contains("moov atom not found")
         || lower.contains("could not find codec parameters")
     {
-        "Das Video konnte nicht gelesen werden. Möglicherweise ist es beschädigt oder enthält keine Bildspur."
+        tr(
+            "Das Video konnte nicht gelesen werden. Möglicherweise ist es beschädigt oder enthält keine Bildspur.",
+            "The video could not be read. It may be damaged or contain no video track.",
+        )
     } else if lower.contains("not currently supported in container")
         || lower.contains("could not find tag")
         || lower.contains("too many channels")
@@ -380,9 +385,15 @@ fn video_error_message(stderr: &str) -> &'static str {
         || lower.contains("error while opening encoder")
         || lower.contains("error initializing output stream")
     {
-        "Das Video kann nicht in dieses Format umgewandelt werden. Das Zielformat unterstützt diese Datei nicht."
+        tr(
+            "Das Video kann nicht in dieses Format umgewandelt werden. Das Zielformat unterstützt diese Datei nicht.",
+            "The video cannot be converted to this format. The target format does not support this file.",
+        )
     } else {
-        "Das Video konnte nicht umgewandelt werden. Prüfe, ob die Datei lesbar ist."
+        tr(
+            "Das Video konnte nicht umgewandelt werden. Prüfe, ob die Datei lesbar ist.",
+            "The video could not be converted. Check that the file is readable.",
+        )
     }
 }
 
@@ -395,7 +406,12 @@ pub fn convert_video(
     let target = crate::formats::normalize_format(target);
     let info = probe_media(input);
     let ffmpeg = ffmpeg_path()
-        .map_err(|_| AppError::user("Der Video-Konverter konnte nicht gestartet werden."))?;
+        .map_err(|_| {
+            AppError::user(tr(
+                "Der Video-Konverter konnte nicht gestartet werden.",
+                "The video converter could not be started.",
+            ))
+        })?;
 
     progress(3, Some("Video wird gelesen…"));
     let last = Cell::new(3u8);
@@ -414,7 +430,7 @@ pub fn convert_video(
     for (index, (copy_video, copy_audio)) in plans.iter().enumerate() {
         if crate::convert::is_cancelled() {
             let _ = std::fs::remove_file(destination);
-            return Err(AppError::user("Umwandlung abgebrochen."));
+            return Err(AppError::user(tr("Umwandlung abgebrochen.", "Conversion canceled.")));
         }
         if index > 0 {
             progress(8 + (index as u8) * 4, Some("Video wird umgewandelt…"));
@@ -436,7 +452,7 @@ pub fn convert_video(
         );
         if crate::convert::is_cancelled() {
             let _ = std::fs::remove_file(destination);
-            return Err(AppError::user("Umwandlung abgebrochen."));
+            return Err(AppError::user(tr("Umwandlung abgebrochen.", "Conversion canceled.")));
         }
         if result.ok || result.start_error {
             outcome = Some(result);
@@ -453,9 +469,10 @@ pub fn convert_video(
     if !outcome.ok {
         let _ = std::fs::remove_file(destination);
         if outcome.start_error {
-            return Err(AppError::user(
+            return Err(AppError::user(tr(
                 "Der Video-Konverter konnte nicht gestartet werden.",
-            ));
+                "The video converter could not be started.",
+            )));
         }
         return Err(AppError::user(video_error_message(&outcome.stderr_tail)));
     }
@@ -463,9 +480,10 @@ pub fn convert_video(
     if std::fs::metadata(destination).is_ok_and(|meta| meta.is_file()) {
         Ok(())
     } else {
-        Err(AppError::user(
+        Err(AppError::user(tr(
             "Die umgewandelte Videodatei konnte nicht gespeichert werden.",
-        ))
+            "The converted video file could not be saved.",
+        )))
     }
 }
 

@@ -6,6 +6,7 @@
 
 #![forbid(unsafe_code)]
 
+use crate::i18n::{is_english, tr};
 use crate::zip::read_zip;
 use encoding_rs::WINDOWS_1252;
 use indexmap::IndexMap;
@@ -17,10 +18,15 @@ use std::collections::HashSet;
 use std::sync::LazyLock;
 
 const ERR_EMPTY: &str = "Die Datei ist leer.";
+const ERR_EMPTY_EN: &str = "The file is empty.";
 const ERR_JSON: &str = "Die JSON-Datei ist ungültig. Prüfe Klammern, Kommas und Anführungszeichen.";
+const ERR_JSON_EN: &str = "The JSON file is invalid. Check brackets, commas, and quotation marks.";
 const ERR_YAML: &str =
     "Die YAML-Datei ist ungültig. Prüfe Einrückung, Doppelpunkte und Bindestriche.";
+const ERR_YAML_EN: &str =
+    "The YAML file is invalid. Check indentation, colons, and hyphens.";
 const ERR_TARGET: &str = "Die Daten passen nicht in das gewählte Zielformat. Prüfe zum Beispiel, ob die Struktur für eine Tabelle geeignet ist.";
+const ERR_TARGET_EN: &str = "The data does not fit the selected target format. For example, check whether the structure is suitable for a table.";
 const ERR_UNDEFINED_TARGET: &str = "The first argument must be of type string or an instance of Buffer, ArrayBuffer, or Array or an Array-like Object. Received undefined";
 
 fn user_error(message: &str) -> String {
@@ -341,9 +347,9 @@ fn parse_yaml(text: &str) -> Result<DataValue, String> {
         .lines()
         .any(|line| !js_trim(line).is_empty() && !js_trim(line).starts_with('#'));
     if !has_content {
-        return Err(user_error(ERR_YAML));
+        return Err(user_error(tr(ERR_YAML, ERR_YAML_EN)));
     }
-    let value: serde_yaml::Value = serde_yaml::from_str(text).map_err(|_| user_error(ERR_YAML))?;
+    let value: serde_yaml::Value = serde_yaml::from_str(text).map_err(|_| user_error(tr(ERR_YAML, ERR_YAML_EN)))?;
     Ok(from_yaml_value(value))
 }
 
@@ -852,9 +858,12 @@ fn xml_invalid(text: &str, byte_pos: usize) -> String {
             column += 1;
         }
     }
-    user_error(&format!(
-        "Die XML-Datei ist ungültig (Zeile {line}, Spalte {column})."
-    ))
+    let message = if is_english() {
+        format!("The XML file is invalid (line {line}, column {column}).")
+    } else {
+        format!("Die XML-Datei ist ungültig (Zeile {line}, Spalte {column}).")
+    };
+    user_error(&message)
 }
 
 fn xml_name(element: &BytesStart) -> Result<String, ()> {
@@ -1362,10 +1371,18 @@ fn parse_json_lines(text: &str) -> Result<DataValue, String> {
         .enumerate()
     {
         let value: Json = serde_json::from_str(line).map_err(|_| {
-            user_error(&format!(
-                "Die JSONL-Datei ist ungültig (Zeile {}). Jede Zeile muss ein gültiges JSON sein.",
-                index + 1
-            ))
+            let message = if is_english() {
+                format!(
+                    "The JSONL file is invalid (line {}). Each line must be valid JSON.",
+                    index + 1
+                )
+            } else {
+                format!(
+                    "Die JSONL-Datei ist ungültig (Zeile {}). Jede Zeile muss ein gültiges JSON sein.",
+                    index + 1
+                )
+            };
+            user_error(&message)
         })?;
         items.push(from_json_value(value));
     }
@@ -1434,7 +1451,10 @@ fn toml_to_data(value: toml::Value) -> DataValue {
 
 fn parse_toml(text: &str) -> Result<DataValue, String> {
     let value: toml::Value = toml::from_str(text).map_err(|_| {
-        user_error("Die TOML-Datei ist ungültig. Prüfe Tabellen, Schlüssel und Anführungszeichen.")
+        user_error(tr(
+            "Die TOML-Datei ist ungültig. Prüfe Tabellen, Schlüssel und Anführungszeichen.",
+            "The TOML file is invalid. Check tables, keys, and quotation marks.",
+        ))
     })?;
     Ok(toml_to_data(value))
 }
@@ -1483,8 +1503,8 @@ fn serialize_toml(value: &DataValue) -> Result<String, String> {
         DataValue::Obj(_) => value.clone(),
         other => DataValue::Obj(IndexMap::from([("wert".to_string(), other.clone())])),
     };
-    let converted = data_to_toml(&source).map_err(|_| user_error(ERR_TARGET))?;
-    let text = toml::to_string(&converted).map_err(|_| user_error(ERR_TARGET))?;
+    let converted = data_to_toml(&source).map_err(|_| user_error(tr(ERR_TARGET, ERR_TARGET_EN)))?;
+    let text = toml::to_string(&converted).map_err(|_| user_error(tr(ERR_TARGET, ERR_TARGET_EN)))?;
     Ok(if text.ends_with('\n') {
         text
     } else {
@@ -1616,7 +1636,10 @@ fn parse_sheet(sheet_xml: &str, shared: &[String]) -> Vec<IndexMap<String, Strin
 
 fn parse_xlsx(bytes: &[u8], target: &str) -> Result<DataValue, String> {
     let files = read_zip(bytes).map_err(|_| {
-        user_error("Die Excel-Datei konnte nicht gelesen werden. Möglicherweise ist sie beschädigt oder kein XLSX.")
+        user_error(tr(
+            "Die Excel-Datei konnte nicht gelesen werden. Möglicherweise ist sie beschädigt oder kein XLSX.",
+            "The Excel file could not be read. It may be damaged or not an XLSX file.",
+        ))
     })?;
     let read_entry = |name: &str| -> String {
         files
@@ -1689,7 +1712,10 @@ fn parse_xlsx(bytes: &[u8], target: &str) -> Result<DataValue, String> {
         }
     }
     if sheet_entries.is_empty() {
-        return Err(user_error("Die Excel-Datei enthält keine lesbare Tabelle."));
+        return Err(user_error(tr(
+            "Die Excel-Datei enthält keine lesbare Tabelle.",
+            "The Excel file contains no readable table.",
+        )));
     }
 
     let parsed_sheets: Vec<(String, Vec<IndexMap<String, String>>)> = sheet_entries
@@ -1786,7 +1812,7 @@ pub(crate) fn decode_text_bytes(bytes: &[u8]) -> String {
 
 fn parse_source(text: &str, format: &str, bytes: &[u8], target: &str) -> Result<DataValue, String> {
     if matches!(format, "json" | "yaml" | "toml" | "xml") && text.trim().is_empty() {
-        return Err(user_error(ERR_EMPTY));
+        return Err(user_error(tr(ERR_EMPTY, ERR_EMPTY_EN)));
     }
     match format {
         "xlsx" => parse_xlsx(bytes, target),
@@ -1794,7 +1820,7 @@ fn parse_source(text: &str, format: &str, bytes: &[u8], target: &str) -> Result<
         "jsonl" => parse_json_lines(text),
         "ini" => Ok(parse_ini(text)),
         "json" => {
-            let value: Json = serde_json::from_str(text).map_err(|_| user_error(ERR_JSON))?;
+            let value: Json = serde_json::from_str(text).map_err(|_| user_error(tr(ERR_JSON, ERR_JSON_EN)))?;
             Ok(from_json_value(value))
         }
         "yaml" => parse_yaml(text),

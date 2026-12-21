@@ -1,6 +1,7 @@
 //! Image → PDF writer and PDF → image renderer (pure Rust via hayro).
 
 use crate::error::AppError;
+use crate::i18n::{is_english, tr};
 use crate::imaging::{encode_image_to_file, encode_jpeg, encode_png, fit_width, is_high_bit_depth, rgba_planes};
 use crate::types::{OutputFile, Settings};
 use hayro::hayro_interpret::InterpreterSettings;
@@ -18,8 +19,20 @@ const PDF_POINTS_PER_PIXEL: f64 = 72.0 / 288.0;
 
 const PASSWORD_MESSAGE: &str =
     "Das PDF ist passwortgeschützt. Entferne den Schutz und versuche es erneut.";
+const PASSWORD_MESSAGE_EN: &str =
+    "The PDF is password-protected. Remove the protection and try again.";
 const PDF_BROKEN_MESSAGE: &str =
     "Das PDF konnte nicht in Bilder umgewandelt werden. Möglicherweise ist es beschädigt.";
+const PDF_BROKEN_MESSAGE_EN: &str =
+    "The PDF could not be converted to images. It may be damaged.";
+
+fn password_message() -> &'static str {
+    tr(PASSWORD_MESSAGE, PASSWORD_MESSAGE_EN)
+}
+
+fn pdf_broken_message() -> &'static str {
+    tr(PDF_BROKEN_MESSAGE, PDF_BROKEN_MESSAGE_EN)
+}
 
 fn deflate(data: &[u8]) -> Result<Vec<u8>, AppError> {
     let mut encoder = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::new(6));
@@ -338,14 +351,14 @@ fn mentions_encryption(bytes: &[u8]) -> bool {
         })
 }
 
-/// Map a hayro load error to the German user message. Some encrypted PDFs fail
+/// Map a hayro load error to a user message. Some encrypted PDFs fail
 /// as `Invalid` inside hayro (for example pdf.js `encrypted-attachment.pdf`), so
 /// an unreadable file with an `/Encrypt` entry is reported as password-protected.
 fn classify_pdf_load_error(error: LoadPdfError, encrypted_hint: bool) -> AppError {
     match error {
-        LoadPdfError::Decryption(_) => AppError::user(PASSWORD_MESSAGE),
-        LoadPdfError::Invalid if encrypted_hint => AppError::user(PASSWORD_MESSAGE),
-        LoadPdfError::Invalid => AppError::user(PDF_BROKEN_MESSAGE),
+        LoadPdfError::Decryption(_) => AppError::user(password_message()),
+        LoadPdfError::Invalid if encrypted_hint => AppError::user(password_message()),
+        LoadPdfError::Invalid => AppError::user(pdf_broken_message()),
     }
 }
 
@@ -369,7 +382,10 @@ pub fn convert_pdf_to_images(
 
     let total = pdf.pages().len();
     if total == 0 {
-        return Err(AppError::user("Das PDF enthält keine Seiten."));
+        return Err(AppError::user(tr(
+            "Das PDF enthält keine Seiten.",
+            "The PDF has no pages.",
+        )));
     }
 
     let scale = f32::from(settings.pdf_scale.clamp(1, 4));
@@ -388,7 +404,11 @@ pub fn convert_pdf_to_images(
         crate::convert::ensure_not_cancelled()?;
         let page_number = index + 1;
         let label = if total > 1 {
-            Some(format!("Seite {page_number} von {total}"))
+            Some(if is_english() {
+                format!("Page {page_number} of {total}")
+            } else {
+                format!("Seite {page_number} von {total}")
+            })
         } else {
             None
         };
@@ -405,15 +425,15 @@ pub fn convert_pdf_to_images(
                 &pixmap_settings,
             )
         }))
-        .map_err(|_| AppError::user(PDF_BROKEN_MESSAGE))?;
+        .map_err(|_| AppError::user(pdf_broken_message()))?;
 
         let width = u32::from(rendered.width());
         let height = u32::from(rendered.height());
         if width == 0 || height == 0 {
-            return Err(AppError::user(PDF_BROKEN_MESSAGE));
+            return Err(AppError::user(pdf_broken_message()));
         }
         let image = image::RgbaImage::from_raw(width, height, rendered.data_as_u8_slice().to_vec())
-            .ok_or_else(|| AppError::user(PDF_BROKEN_MESSAGE))?;
+            .ok_or_else(|| AppError::user(pdf_broken_message()))?;
         let dynamic = DynamicImage::ImageRgba8(image);
 
         let suffix = if total > 1 {
@@ -445,7 +465,11 @@ pub fn convert_pdf_to_images(
     progress(100, None);
     let meta = format!(
         "{total} {}",
-        if total == 1 { "Seite" } else { "Seiten" }
+        if total == 1 {
+            tr("Seite", "page")
+        } else {
+            tr("Seiten", "pages")
+        }
     );
     Ok((outputs, meta))
 }

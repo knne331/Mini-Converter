@@ -6,6 +6,7 @@
 
 use crate::error::AppError;
 use crate::ffmpeg::ffmpeg_path;
+use crate::i18n::tr;
 use crate::media::{probe_media, run_ffmpeg_job, MediaInfo};
 use std::cell::Cell;
 use std::ffi::OsString;
@@ -26,7 +27,12 @@ pub fn convert_audio(
     let minimum = f64::from(bitrate.clamp(64, 320));
     let bitrate_out = lossy_bitrate(&target, &info, minimum);
     let ffmpeg = ffmpeg_path()
-        .map_err(|_| AppError::user("Der Audio-Konverter konnte nicht gestartet werden."))?;
+        .map_err(|_| {
+            AppError::user(tr(
+                "Der Audio-Konverter konnte nicht gestartet werden.",
+                "The audio converter could not be started.",
+            ))
+        })?;
 
     let build_args = |use_copy: bool, limit_rate: bool| -> Result<Vec<OsString>, AppError> {
         let mut args: Vec<OsString> = vec!["-map".into(), "0:a:0".into(), "-vn".into()];
@@ -68,7 +74,7 @@ pub fn convert_audio(
     );
     if crate::convert::is_cancelled() {
         let _ = std::fs::remove_file(destination);
-        return Err(AppError::user("Umwandlung abgebrochen."));
+        return Err(AppError::user(tr("Umwandlung abgebrochen.", "Conversion canceled.")));
     }
     if !outcome.ok && !outcome.start_error && copy {
         progress(10, Some("Audio wird umgewandelt…"));
@@ -86,7 +92,7 @@ pub fn convert_audio(
     }
     if crate::convert::is_cancelled() {
         let _ = std::fs::remove_file(destination);
-        return Err(AppError::user("Umwandlung abgebrochen."));
+        return Err(AppError::user(tr("Umwandlung abgebrochen.", "Conversion canceled.")));
     }
     if !outcome.ok
         && !outcome.start_error
@@ -110,9 +116,10 @@ pub fn convert_audio(
     if !outcome.ok {
         let _ = std::fs::remove_file(destination);
         if outcome.start_error {
-            return Err(AppError::user(
+            return Err(AppError::user(tr(
                 "Der Audio-Konverter konnte nicht gestartet werden.",
-            ));
+                "The audio converter could not be started.",
+            )));
         }
         return Err(AppError::user(audio_error_message(&outcome.stderr_tail)));
     }
@@ -120,9 +127,10 @@ pub fn convert_audio(
     if std::fs::metadata(destination).is_ok_and(|meta| meta.is_file()) {
         Ok(())
     } else {
-        Err(AppError::user(
+        Err(AppError::user(tr(
             "Die umgewandelte Audiodatei konnte nicht gespeichert werden.",
-        ))
+            "The converted audio file could not be saved.",
+        )))
     }
 }
 
@@ -362,9 +370,10 @@ fn codec_args(target: &str, bitrate: u32, info: &MediaInfo) -> Result<Vec<String
             "16000".into(),
         ],
         _ => {
-            return Err(AppError::user(
+            return Err(AppError::user(tr(
                 "Dieses Audioformat wird als Ziel nicht unterstützt.",
-            ))
+                "This audio format is not supported as a target.",
+            )))
         }
     };
     Ok(args)
@@ -380,7 +389,10 @@ fn audio_error_message(stderr: &str) -> &'static str {
         || lower.contains("moov atom not found")
         || lower.contains("could not find codec parameters")
     {
-        "Die Audiodatei konnte nicht gelesen werden. Möglicherweise ist sie beschädigt oder enthält keine Tonspur."
+        tr(
+            "Die Audiodatei konnte nicht gelesen werden. Möglicherweise ist sie beschädigt oder enthält keine Tonspur.",
+            "The audio file could not be read. It may be damaged or contain no audio track.",
+        )
     } else if lower.contains("not currently supported in container")
         || lower.contains("could not find tag")
         || lower.contains("too many channels")
@@ -388,9 +400,15 @@ fn audio_error_message(stderr: &str) -> &'static str {
         || lower.contains("error while opening encoder")
         || lower.contains("error initializing output stream")
     {
-        "Die Audiodatei kann nicht in dieses Format umgewandelt werden. Das Zielformat unterstützt diese Datei nicht."
+        tr(
+            "Die Audiodatei kann nicht in dieses Format umgewandelt werden. Das Zielformat unterstützt diese Datei nicht.",
+            "The audio file cannot be converted to this format. The target format does not support this file.",
+        )
     } else {
-        "Die Audiodatei konnte nicht umgewandelt werden. Prüfe, ob die Datei lesbar ist."
+        tr(
+            "Die Audiodatei konnte nicht umgewandelt werden. Prüfe, ob die Datei lesbar ist.",
+            "The audio file could not be converted. Check that the file is readable.",
+        )
     }
 }
 

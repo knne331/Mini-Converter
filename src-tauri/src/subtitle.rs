@@ -2,11 +2,13 @@
 
 use crate::data::decode_text_bytes;
 use crate::error::AppError;
+use crate::i18n::tr;
 use regex::Regex;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
 const READ_ERROR: &str = "Die Untertiteldatei konnte nicht gelesen werden. Möglicherweise ist sie beschädigt oder hat ein unbekanntes Format.";
+const READ_ERROR_EN: &str = "The subtitle file could not be read. It may be damaged or have an unknown format.";
 
 static TIMESTAMP_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^(?:(\d+):)?(\d{1,2}):(\d{1,2})(?:\.(\d{1,3}))?$").expect("valid timestamp regex")
@@ -245,7 +247,7 @@ pub fn convert_subtitle(
         parse_vtt(&text)
     };
     if cues.is_empty() {
-        return Err(AppError::user(READ_ERROR));
+        return Err(AppError::user(tr(READ_ERROR, READ_ERROR_EN)));
     }
 
     progress(55, Some("Untertitel werden umgewandelt…"));
@@ -256,9 +258,10 @@ pub fn convert_subtitle(
     } else if target == "txt" {
         serialize_text(&cues)
     } else {
-        return Err(AppError::user(
+        return Err(AppError::user(tr(
             "Dieses Untertitelformat wird als Ziel nicht unterstützt.",
-        ));
+            "This subtitle format is not supported as a target.",
+        )));
     };
 
     let destination = out_dir.join(format!("{base_name}.{target}"));

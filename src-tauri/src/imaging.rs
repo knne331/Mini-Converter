@@ -3,6 +3,7 @@
 use crate::error::AppError;
 use crate::ffmpeg::{ffmpeg_path, hidden_command};
 use crate::formats::normalize_format;
+use crate::i18n::{is_english, tr};
 use crate::types::Settings;
 use image::codecs::avif::{AvifEncoder, ColorSpace};
 use image::codecs::gif::GifEncoder;
@@ -22,7 +23,9 @@ use std::process::Stdio;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 const ICO_ERROR: &str = "Das ICO-Bild konnte nicht gelesen werden. Möglicherweise ist es beschädigt.";
+const ICO_ERROR_EN: &str = "The ICO image could not be read. It may be damaged.";
 const IMAGE_READ_ERROR: &str = "Das Bild konnte nicht gelesen werden. Möglicherweise ist es beschädigt.";
+const IMAGE_READ_ERROR_EN: &str = "The image could not be read. It may be damaged.";
 
 /// Image inputs that are decoded with FFmpeg first (same list as Mini Converter).
 const FFMPEG_IMAGE_INPUTS: &[&str] = &[
@@ -78,7 +81,10 @@ fn decode_heif(path: &Path, format: &str) -> Result<LoadedImage, AppError> {
     let bytes = std::fs::read(path).map_err(|error| AppError::other(error.to_string()))?;
     let decoded = heifer::decode_srgb_rgba8(&bytes, &heifer::Options::default()).map_err(|error| {
         if format == "heic" {
-            AppError::user("Das HEIC-Bild konnte nicht gelesen werden. Möglicherweise ist es beschädigt.")
+            AppError::user(tr(
+                "Das HEIC-Bild konnte nicht gelesen werden. Möglicherweise ist es beschädigt.",
+                "The HEIC image could not be read. It may be damaged.",
+            ))
         } else {
             AppError::other(format!("AVIF decode failed: {error}"))
         }
@@ -130,10 +136,10 @@ fn decode_svg(path: &Path) -> Result<LoadedImage, AppError> {
 
 fn decode_png_bytes(bytes: &[u8]) -> Result<LoadedImage, AppError> {
     let mut decoder = PngDecoder::new(Cursor::new(bytes))
-        .map_err(|_| AppError::user(IMAGE_READ_ERROR))?;
+        .map_err(|_| AppError::user(tr(IMAGE_READ_ERROR, IMAGE_READ_ERROR_EN)))?;
     let icc_profile = decoder.icc_profile().ok().flatten();
     let has_alpha = decoder.color_type().has_alpha();
-    let image = DynamicImage::from_decoder(decoder).map_err(|_| AppError::user(IMAGE_READ_ERROR))?;
+    let image = DynamicImage::from_decoder(decoder).map_err(|_| AppError::user(tr(IMAGE_READ_ERROR, IMAGE_READ_ERROR_EN)))?;
     Ok(LoadedImage {
         image,
         has_alpha,
@@ -143,7 +149,7 @@ fn decode_png_bytes(bytes: &[u8]) -> Result<LoadedImage, AppError> {
 
 /// Decode the first frame of an image with FFmpeg into a PNG buffer and load it.
 fn decode_ffmpeg_image(path: &Path) -> Result<LoadedImage, AppError> {
-    let ffmpeg = ffmpeg_path().map_err(|_| AppError::user(IMAGE_READ_ERROR))?;
+    let ffmpeg = ffmpeg_path().map_err(|_| AppError::user(tr(IMAGE_READ_ERROR, IMAGE_READ_ERROR_EN)))?;
     let output = hidden_command(&ffmpeg)
         .args([
             "-hide_banner",
@@ -158,9 +164,9 @@ fn decode_ffmpeg_image(path: &Path) -> Result<LoadedImage, AppError> {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .output()
-        .map_err(|_| AppError::user(IMAGE_READ_ERROR))?;
+        .map_err(|_| AppError::user(tr(IMAGE_READ_ERROR, IMAGE_READ_ERROR_EN)))?;
     if !output.status.success() || output.stdout.is_empty() {
-        return Err(AppError::user(IMAGE_READ_ERROR));
+        return Err(AppError::user(tr(IMAGE_READ_ERROR, IMAGE_READ_ERROR_EN)));
     }
     decode_png_bytes(&output.stdout)
 }
@@ -182,13 +188,13 @@ fn i32_le(bytes: &[u8], offset: usize) -> Option<i32> {
 
 /// Decode the largest image inside an ICO file (PNG entries or BMP/DIB entries).
 fn decode_ico(path: &Path) -> Result<LoadedImage, AppError> {
-    let buffer = std::fs::read(path).map_err(|_| AppError::user(ICO_ERROR))?;
+    let buffer = std::fs::read(path).map_err(|_| AppError::user(tr(ICO_ERROR, ICO_ERROR_EN)))?;
     if buffer.len() < 6 || u16_le(&buffer, 0) != Some(0) || u16_le(&buffer, 2) != Some(1) {
-        return Err(AppError::user(ICO_ERROR));
+        return Err(AppError::user(tr(ICO_ERROR, ICO_ERROR_EN)));
     }
     let count = u16_le(&buffer, 4).unwrap_or(0) as usize;
     if count < 1 {
-        return Err(AppError::user(ICO_ERROR));
+        return Err(AppError::user(tr(ICO_ERROR, ICO_ERROR_EN)));
     }
     let mut entries: Vec<(u32, u32, usize, usize)> = Vec::new();
     for index in 0..count {
@@ -205,7 +211,7 @@ fn decode_ico(path: &Path) -> Result<LoadedImage, AppError> {
         }
     }
     if entries.is_empty() {
-        return Err(AppError::user(ICO_ERROR));
+        return Err(AppError::user(tr(ICO_ERROR, ICO_ERROR_EN)));
     }
     entries.sort_by(|a, b| (b.0 * b.1).cmp(&(a.0 * a.1)));
 
@@ -259,7 +265,7 @@ fn decode_ico(path: &Path) -> Result<LoadedImage, AppError> {
             }
         }
     }
-    Err(AppError::user(ICO_ERROR))
+    Err(AppError::user(tr(ICO_ERROR, ICO_ERROR_EN)))
 }
 
 fn decode_raster(path: &Path) -> Result<LoadedImage, AppError> {
@@ -411,7 +417,7 @@ pub fn encode_jpeg(image: &DynamicImage, quality: u8, icc_profile: Option<&[u8]>
                 let _ = child.kill();
                 let _ = child.wait();
                 drop(guard);
-                return Err(AppError::user("Umwandlung abgebrochen."));
+                return Err(AppError::user(tr("Umwandlung abgebrochen.", "Conversion canceled.")));
             }
             let raw = rgb.into_raw();
             let writer = std::thread::spawn(move || {
@@ -423,7 +429,7 @@ pub fn encode_jpeg(image: &DynamicImage, quality: u8, icc_profile: Option<&[u8]>
             });
             let result = writer.join();
             if crate::convert::is_cancelled() {
-                return Err(AppError::user("Umwandlung abgebrochen."));
+                return Err(AppError::user(tr("Umwandlung abgebrochen.", "Conversion canceled.")));
             }
             if let Ok(Ok(output)) = result {
                 if output.status.success() && output.stdout.len() > 4 {
@@ -783,12 +789,20 @@ fn encode_avif_opaque_ffmpeg(
         }
         crate::media::CancelableOutput::Cancelled => {
             let _ = std::fs::remove_file(destination);
-            Err(AppError::user("Umwandlung abgebrochen."))
+            Err(AppError::user(tr("Umwandlung abgebrochen.", "Conversion canceled.")))
         }
         _ => {
             let _ = std::fs::remove_file(destination);
             Err(AppError::other("FFmpeg AVIF encode failed"))
         }
+    }
+}
+
+fn image_create_error(target: &str) -> String {
+    if is_english() {
+        format!("The image could not be created as {}.", target.to_uppercase())
+    } else {
+        format!("Das Bild konnte nicht als {} erstellt werden.", target.to_uppercase())
     }
 }
 
@@ -889,9 +903,10 @@ fn encode_with_ffmpeg(
         args.extend(["-c:v", codec, "-pix_fmt", pix_fmt].map(OsString::from));
     } else {
         let _ = std::fs::remove_file(&raw_path);
-        return Err(AppError::user(
+        return Err(AppError::user(tr(
             "Dieses Bildformat wird als Ziel nicht unterstützt.",
-        ));
+            "This image format is not supported as a target.",
+        )));
     }
     args.push(destination.as_os_str().to_os_string());
 
@@ -921,10 +936,7 @@ fn encode_with_ffmpeg(
         crate::media::CancelableOutput::Output(result) => {
             let _ = std::fs::remove_file(destination);
             if is_extra {
-                Err(AppError::user(format!(
-                    "Das Bild konnte nicht als {} erstellt werden.",
-                    target.to_uppercase()
-                )))
+                Err(AppError::user(image_create_error(target)))
             } else {
                 Err(AppError::other(format!(
                     "FFmpeg image encode failed: {}",
@@ -940,10 +952,7 @@ fn encode_with_ffmpeg(
         crate::media::CancelableOutput::Failed => {
             let _ = std::fs::remove_file(destination);
             if is_extra {
-                Err(AppError::user(format!(
-                    "Das Bild konnte nicht als {} erstellt werden.",
-                    target.to_uppercase()
-                )))
+                Err(AppError::user(image_create_error(target)))
             } else {
                 Err(AppError::other("FFmpeg start failed"))
             }
@@ -1013,9 +1022,10 @@ pub fn encode_image_to_file(
                 temp_dir,
             )
         }
-        _ => Err(AppError::user(
+        _ => Err(AppError::user(tr(
             "Dieses Bildformat wird als Ziel nicht unterstützt.",
-        )),
+            "This image format is not supported as a target.",
+        ))),
     }
 }
 

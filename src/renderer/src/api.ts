@@ -10,6 +10,7 @@ import type {
   SaveResult,
   SelectFilesResult,
 } from '../../shared/types';
+import type { Language } from './i18n';
 
 const api = {
   selectFiles: (): Promise<SelectFilesResult> => invoke<SelectFilesResult>('select_files'),
@@ -38,6 +39,7 @@ const api = {
     invoke<SaveResult>('save_outputs', { outputs, startDir: startDir ?? null }),
   revealInExplorer: (path: string): Promise<void> => invoke<void>('reveal_in_explorer', { path }),
   openFormats: (): Promise<void> => invoke<void>('open_formats'),
+  setLanguage: (language: Language): Promise<void> => invoke<void>('set_language', { language }),
 };
 
 window.mini = api;
@@ -64,6 +66,14 @@ export async function onFileDrop(handlers: FileDropHandlers): Promise<() => void
 /** Listen for files passed to the running app from Explorer. */
 export async function onOpenFiles(callback: () => void): Promise<() => void> {
   const unlisten = await listen('mini:files', () => callback());
+  return () => {
+    void unlisten();
+  };
+}
+
+/** Keep all open windows on the same language. */
+export async function onLanguageChange(callback: (language: string) => void): Promise<() => void> {
+  const unlisten = await listen<string>('mini:language', (event) => callback(event.payload));
   return () => {
     void unlisten();
   };

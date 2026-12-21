@@ -9,8 +9,20 @@ import {
   outputOptionsFor,
 } from '../../shared/formats';
 import type { MiniFile, OutputFile, SaveItem } from '../../shared/types';
-import { onFileDrop, onOpenFiles } from './api';
+import { onFileDrop, onLanguageChange, onOpenFiles } from './api';
 import { renderFormatsPage } from './formats-page';
+import {
+  loadLanguage,
+  localizedError,
+  localizeError,
+  messagesFor,
+  normalizeLanguage,
+  saveLanguage,
+  type Language,
+  type LocalizedError,
+  type Messages,
+} from './i18n';
+import { createLanguagePicker } from './language-picker';
 import './styles.css';
 
 const root = document.getElementById('root');
@@ -26,14 +38,15 @@ const UPDATE_CHECK_DELAY_MS = 2500;
 type Phase = 'idle' | 'converting' | 'saving' | 'updating';
 type ItemState = 'idle' | 'active' | 'done' | 'error';
 type AvailableUpdate = NonNullable<Awaited<ReturnType<typeof check>>>;
-type ItemOutcome = { ok: true; outputs: OutputFile[] } | { ok: false; message: string };
+type ItemOutcome = { ok: true; outputs: OutputFile[] } | { ok: false; message: LocalizedError };
+type StatusText = (messages: Messages) => string;
 
 interface QueueItem {
   key: string;
   file: MiniFile;
   target: string;
   state: ItemState;
-  error?: string;
+  error?: LocalizedError;
   outputSize?: number;
   progress?: number;
 }
@@ -92,7 +105,7 @@ function loadRememberedTargets(): Record<string, string> {
   }
 }
 
-function formatBytes(bytes: number): string {
+function formatBytes(bytes: number, language: Language): string {
   if (!Number.isFinite(bytes) || bytes < 0) return '–';
   if (bytes < 1024) return `${Math.round(bytes)} B`;
   const units = ['KB', 'MB', 'GB', 'TB'];
@@ -103,7 +116,7 @@ function formatBytes(bytes: number): string {
     unit += 1;
   }
   const digits = value >= 100 ? 0 : 1;
-  const formatted = value.toLocaleString('de-DE', {
+  const formatted = value.toLocaleString(language === 'de' ? 'de-DE' : 'en-US', {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   });
@@ -119,17 +132,17 @@ function isMediaJob(item: QueueItem): boolean {
   );
 }
 
-function itemMetaText(item: QueueItem): string {
-  const input = formatBytes(item.file.size);
+function itemMetaText(item: QueueItem, t: Messages, language: Language): string {
+  const input = formatBytes(item.file.size, language);
   if (item.state === 'active') {
     return item.progress !== undefined
       ? `${input} · ${Math.round(item.progress)} %`
-      : `${input} · läuft`;
+      : `${input} · ${t.itemRunning}`;
   }
   if (item.state === 'done' && item.outputSize !== undefined) {
-    return `${input} → ${formatBytes(item.outputSize)}`;
+    return `${input} → ${formatBytes(item.outputSize, language)}`;
   }
-  if (item.state === 'error') return `${input} · Fehler`;
+  if (item.state === 'error') return `${input} · ${t.itemError}`;
   return input;
 }
 
@@ -138,7 +151,9 @@ function renderConverter(container: HTMLElement): void {
   let phase: Phase = 'idle';
   let cancelRequested = false;
   let cancelling = false;
-  let status = '';
+  let language: Language = loadLanguage();
+  let messages: Messages = messagesFor(language);
+  let status: StatusText | null = null;
   let statusKind: 'info' | 'error' | 'done' = 'info';
   let revealPath = '';
   let lastSaveDir = loadStored(STORAGE_LAST_DIR);
@@ -155,41 +170,43 @@ function renderConverter(container: HTMLElement): void {
     <main class="app" id="app">
       <div class="drop" id="drop" role="button" tabindex="0">
         <span class="drop-plus">+</span>
-        <span class="drop-text">Dateien hierher ziehen</span>
-        <span class="drop-or">oder</span>
-        <button type="button" class="pick" id="pick">Dateien auswählen</button>
+        <span class="drop-text"></span>
+        <span class="drop-or"></span>
+        <button type="button" class="pick" id="pick"></button>
       </div>
-      <section class="queue" id="queue" hidden aria-label="Dateiliste">
+      <section class="queue" id="queue" hidden aria-label="">
         <div class="queue-head">
           <span id="queueSummary"></span>
-          <select class="bulk-target" id="bulkTarget" aria-label="Alle auf ein Zielformat setzen" hidden></select>
+          <select class="bulk-target" id="bulkTarget" aria-label="" hidden></select>
           <div class="queue-actions">
-            <button type="button" class="link-btn" id="addBtn">Hinzufügen</button>
-            <button type="button" class="link-btn" id="clearBtn">Leeren</button>
+            <button type="button" class="link-btn" id="addBtn"></button>
+            <button type="button" class="link-btn" id="clearBtn"></button>
           </div>
         </div>
         <div class="queue-list" id="queueList"></div>
       </section>
       <label class="same-folder" id="sameFolderRow" hidden>
         <input type="checkbox" id="besideSource">
-        <span>Im gleichen Ordner wie Original speichern</span>
+        <span id="sameFolderText"></span>
       </label>
       <div class="footer">
         <div class="status-line">
           <p class="status" id="status" aria-live="polite"></p>
-          <button type="button" class="link-btn reveal" id="revealBtn" hidden>Im Explorer zeigen</button>
+          <button type="button" class="link-btn reveal" id="revealBtn" hidden></button>
         </div>
-        <button type="button" class="go" id="go" hidden>Umwandeln</button>
+        <button type="button" class="go" id="go" hidden></button>
       </div>
       <div class="corner-actions">
-        <button type="button" class="corner-btn" id="formatsBtn">Formate</button>
-        <button type="button" class="corner-btn" id="updateBtn">Updates</button>
+        <button type="button" class="corner-btn" id="formatsBtn"></button>
+        <button type="button" class="corner-btn" id="updateBtn"></button>
       </div>
     </main>
   `;
 
   const app = container.querySelector<HTMLElement>('#app')!;
   const drop = container.querySelector<HTMLDivElement>('#drop')!;
+  const dropText = container.querySelector<HTMLSpanElement>('.drop-text')!;
+  const dropOr = container.querySelector<HTMLSpanElement>('.drop-or')!;
   const pickButton = container.querySelector<HTMLButtonElement>('#pick')!;
   const queue = container.querySelector<HTMLElement>('#queue')!;
   const queueList = container.querySelector<HTMLDivElement>('#queueList')!;
@@ -198,6 +215,7 @@ function renderConverter(container: HTMLElement): void {
   const addButton = container.querySelector<HTMLButtonElement>('#addBtn')!;
   const clearButton = container.querySelector<HTMLButtonElement>('#clearBtn')!;
   const sameFolderRow = container.querySelector<HTMLLabelElement>('#sameFolderRow')!;
+  const sameFolderText = container.querySelector<HTMLSpanElement>('#sameFolderText')!;
   const besideSource = container.querySelector<HTMLInputElement>('#besideSource')!;
   const statusEl = container.querySelector<HTMLParagraphElement>('#status')!;
   const revealButton = container.querySelector<HTMLButtonElement>('#revealBtn')!;
@@ -206,6 +224,44 @@ function renderConverter(container: HTMLElement): void {
   const updateButton = container.querySelector<HTMLButtonElement>('#updateBtn')!;
 
   besideSource.checked = saveBesideSource;
+
+  const picker = createLanguagePicker({
+    language,
+    onChange: (next) => changeLanguage(next),
+  });
+  container.append(picker.element);
+
+  function applyLanguageChoice(next: Language): void {
+    if (next === language) return;
+    language = next;
+    messages = messagesFor(language);
+    saveLanguage(language);
+    picker.setLanguage(language);
+    applyLanguage();
+  }
+
+  function changeLanguage(next: Language): void {
+    if (next === language) return;
+    applyLanguageChoice(next);
+    void window.mini.setLanguage(language).catch(() => undefined);
+  }
+
+  function applyLanguage(): void {
+    const t = messages;
+    document.documentElement.lang = language;
+    app.dataset.overLabel = t.dropOverlay;
+    dropText.textContent = t.dropHere;
+    dropOr.textContent = t.dropOr;
+    pickButton.textContent = t.pickFiles;
+    queue.setAttribute('aria-label', t.fileListLabel);
+    bulkTarget.setAttribute('aria-label', t.bulkTargetLabel);
+    addButton.textContent = t.add;
+    clearButton.textContent = t.clear;
+    sameFolderText.textContent = t.sameFolder;
+    revealButton.textContent = t.showInExplorer;
+    formatsButton.textContent = t.formatsButton;
+    renderQueue();
+  }
 
   function targetForFile(file: MiniFile): string {
     const options = outputOptionsFor(file.category, file.ext);
@@ -244,12 +300,12 @@ function renderConverter(container: HTMLElement): void {
       }
       return;
     }
-    const signature = options.join('|');
+    const signature = `${language}|${options.join('|')}`;
     if (bulkTarget.dataset.signature !== signature) {
       bulkTarget.innerHTML = '';
       const placeholder = document.createElement('option');
       placeholder.value = '';
-      placeholder.textContent = 'Alle auf …';
+      placeholder.textContent = messages.bulkPlaceholder;
       bulkTarget.append(placeholder);
       for (const option of options) {
         const el = document.createElement('option');
@@ -270,9 +326,9 @@ function renderConverter(container: HTMLElement): void {
       row.classList.toggle('is-active', item.state === 'active');
       row.classList.toggle('is-done', item.state === 'done');
       row.classList.toggle('is-error', item.state === 'error');
-      row.title = item.error ?? item.file.name;
+      row.title = localizeError(item.error, language) || item.file.name;
       const meta = row.querySelector<HTMLElement>('.item-meta');
-      if (meta) meta.textContent = itemMetaText(item);
+      if (meta) meta.textContent = itemMetaText(item, messages, language);
       const select = row.querySelector<HTMLSelectElement>('.item-target');
       if (select) select.disabled = !idle;
       const remove = row.querySelector<HTMLButtonElement>('.item-remove');
@@ -281,13 +337,14 @@ function renderConverter(container: HTMLElement): void {
   }
 
   function renderChrome(): void {
+    const t = messages;
     const hasItems = items.length > 0;
     app.classList.toggle('has-files', hasItems);
     drop.hidden = hasItems;
     queue.hidden = !hasItems;
     sameFolderRow.hidden = !hasItems;
     goButton.hidden = !hasItems;
-    queueSummary.textContent = `${items.length} ${items.length === 1 ? 'Datei' : 'Dateien'}`;
+    queueSummary.textContent = t.fileCount(items.length);
     const idle = phase === 'idle';
     addButton.disabled = !idle || items.length >= MAX_ITEMS;
     clearButton.disabled = !idle;
@@ -295,47 +352,47 @@ function renderConverter(container: HTMLElement): void {
     besideSource.disabled = !idle;
     if (phase === 'converting') {
       goButton.disabled = cancelling;
-      goButton.textContent = cancelling ? 'Wird abgebrochen…' : 'Abbrechen';
-      goButton.classList.add('is-cancel');
-      goButton.title = 'Laufende Umwandlung abbrechen';
+      goButton.textContent = cancelling ? t.cancelling : t.convert;
+      goButton.classList.toggle('is-cancel', true);
+      goButton.title = t.cancelTitle;
     } else if (phase === 'saving') {
       goButton.disabled = true;
-      goButton.textContent = 'Speichern…';
+      goButton.textContent = t.savingButton;
       goButton.classList.remove('is-cancel');
       goButton.title = '';
     } else if (phase === 'updating') {
       goButton.disabled = true;
-      goButton.textContent = 'Wird aktualisiert…';
+      goButton.textContent = t.updatingButton;
       goButton.classList.remove('is-cancel');
       goButton.title = '';
     } else {
       goButton.disabled = !hasItems;
-      goButton.textContent = items.length > 1 ? 'Alle umwandeln' : 'Umwandeln';
+      goButton.textContent = items.length > 1 ? t.convertAll : t.convert;
       goButton.classList.remove('is-cancel');
       goButton.title = '';
     }
-    statusEl.textContent = status;
+    statusEl.textContent = status ? status(t) : '';
     statusEl.dataset.kind = statusKind;
     revealButton.hidden = !revealPath || !idle;
     updateButton.disabled = !idle || updateBusy;
     if (phase === 'updating') {
-      updateButton.textContent = 'Update läuft…';
+      updateButton.textContent = t.updateRunningButton;
       updateButton.title = '';
     } else if (updateBusy) {
-      updateButton.textContent = checkingManual ? 'Prüfe…' : 'Updates';
-      updateButton.title = 'Suche nach Updates';
+      updateButton.textContent = checkingManual ? t.checkingButton : t.updatesButton;
+      updateButton.title = t.checkForUpdatesTitle;
     } else if (availableUpdate) {
       updateButton.textContent = `Update ${availableUpdate.version}`;
-      updateButton.title = `Update auf ${availableUpdate.version} installieren`;
+      updateButton.title = t.installUpdateTitle(availableUpdate.version);
     } else {
-      updateButton.textContent = 'Updates';
-      updateButton.title = 'Nach Updates suchen';
+      updateButton.textContent = t.updatesButton;
+      updateButton.title = t.searchUpdatesTitle;
     }
     syncBulkSelect();
     syncRowStates();
   }
 
-  function setStatus(text: string, kind: 'info' | 'error' | 'done' = 'info'): void {
+  function setStatus(text: StatusText | null, kind: 'info' | 'error' | 'done' = 'info'): void {
     status = text;
     statusKind = kind;
     renderChrome();
@@ -343,7 +400,7 @@ function renderConverter(container: HTMLElement): void {
 
   function clearResult(): void {
     revealPath = '';
-    status = '';
+    status = null;
     statusKind = 'info';
     for (const item of items) {
       if (item.state !== 'active') {
@@ -358,6 +415,7 @@ function renderConverter(container: HTMLElement): void {
   function renderQueue(): void {
     queueList.innerHTML = '';
     for (const item of items) {
+      const t = messages;
       const row = document.createElement('div');
       row.className = 'queue-item';
       row.dataset.key = item.key;
@@ -372,13 +430,13 @@ function renderConverter(container: HTMLElement): void {
 
       const metaEl = document.createElement('span');
       metaEl.className = 'item-meta';
-      metaEl.textContent = itemMetaText(item);
+      metaEl.textContent = itemMetaText(item, t, language);
 
       textWrap.append(nameEl, metaEl);
 
       const select = document.createElement('select');
       select.className = 'item-target';
-      select.setAttribute('aria-label', `Zielformat für ${item.file.name}`);
+      select.setAttribute('aria-label', t.targetFormatAria(item.file.name));
       for (const option of outputOptionsFor(item.file.category, item.file.ext)) {
         const el = document.createElement('option');
         el.value = option;
@@ -398,8 +456,8 @@ function renderConverter(container: HTMLElement): void {
       remove.type = 'button';
       remove.className = 'item-remove';
       remove.textContent = '×';
-      remove.title = 'Entfernen';
-      remove.setAttribute('aria-label', `${item.file.name} entfernen`);
+      remove.title = t.remove;
+      remove.setAttribute('aria-label', t.removeAria(item.file.name));
       remove.addEventListener('click', () => {
         if (phase !== 'idle') return;
         items = items.filter((candidate) => candidate.key !== item.key);
@@ -438,34 +496,32 @@ function renderConverter(container: HTMLElement): void {
       added.push(file.name);
     }
 
-    const notes: string[] = [];
-    if (unsupported > 0) notes.push(`${unsupported} nicht unterstützt`);
-    if (overflow > 0) {
-      notes.push(`${overflow} nicht hinzugefügt (höchstens ${MAX_ITEMS} Dateien)`);
-    }
-    if (duplicates > 0) notes.push(`${duplicates} bereits in der Liste`);
-
     if (added.length > 0) {
       clearResult();
       renderQueue();
-      if (notes.length > 0) {
-        setStatus(`${added.length} hinzugefügt, ${notes.join(', ')}.`, 'info');
+      if (unsupported > 0 || overflow > 0 || duplicates > 0) {
+        const addedCount = added.length;
+        setStatus(
+          (t) => t.addedSummary(addedCount, unsupported, overflow, duplicates, MAX_ITEMS),
+          'info',
+        );
       } else if (files.length > 1) {
-        setStatus(`${added.length} Dateien hinzugefügt.`, 'info');
+        const addedCount = added.length;
+        setStatus((t) => t.filesAdded(addedCount), 'info');
       } else {
-        setStatus('');
+        setStatus(null);
       }
       return;
     }
 
     if (overflow > 0) {
-      setStatus(`Es können höchstens ${MAX_ITEMS} Dateien in der Liste sein.`, 'error');
+      setStatus((t) => t.maxFilesError(MAX_ITEMS), 'error');
     } else if (duplicates > 0 && unsupported === 0) {
-      setStatus('Diese Dateien sind bereits in der Liste.', 'info');
+      setStatus((t) => t.filesAlreadyListed, 'info');
     } else if (unsupported > 0 && duplicates === 0) {
-      setStatus('Keine der Dateien wird unterstützt.', 'error');
+      setStatus((t) => t.noneFilesSupported, 'error');
     } else if (unsupported > 0 || duplicates > 0) {
-      setStatus('Keine Datei wurde hinzugefügt.', 'info');
+      setStatus((t) => t.noFileAdded, 'info');
     }
   }
 
@@ -475,10 +531,12 @@ function renderConverter(container: HTMLElement): void {
       const picked = await window.mini.selectFiles();
       if (phase !== 'idle') return;
       if (picked.status === 'ok') addFiles(picked.files, picked.skipped);
-      else if (picked.status === 'unsupported') setStatus('Diese Dateien werden nicht unterstützt.', 'error');
+      else if (picked.status === 'unsupported') {
+        setStatus((t) => t.pickedFilesUnsupported, 'error');
+      }
     } catch (error) {
       console.error(error);
-      setStatus('Der Dateidialog konnte nicht geöffnet werden.', 'error');
+      setStatus((t) => t.fileDialogFailed, 'error');
     }
   }
 
@@ -487,13 +545,13 @@ function renderConverter(container: HTMLElement): void {
     drop.classList.remove('is-over');
     if (phase !== 'idle') return;
     if (paths.length === 0) {
-      setStatus('Die abgelegte Datei konnte nicht gelesen werden.', 'error');
+      setStatus((t) => t.droppedFileUnreadable, 'error');
       return;
     }
     const described = await window.mini.describePaths(paths).catch(() => []);
     if (phase !== 'idle') return;
     if (described.length === 0) {
-      setStatus('Keine der abgelegten Dateien wird unterstützt.', 'error');
+      setStatus((t) => t.droppedFilesUnsupported, 'error');
       return;
     }
     addFiles(described, paths.length - described.length);
@@ -513,14 +571,14 @@ function renderConverter(container: HTMLElement): void {
       done += Math.max(0, Math.min(100, task.percent)) / 100;
     }
     const overall = Math.min(100, Math.round((done / totalCount) * 100));
-    setStatus(`Wird umgewandelt… ${overall} %`);
+    setStatus((t) => t.converting(overall));
   }
 
   function requestCancel(): void {
     if (phase !== 'converting' || cancelRequested) return;
     cancelRequested = true;
     cancelling = true;
-    setStatus('Wird abgebrochen…');
+    setStatus((t) => t.cancelling);
     void window.mini.cancelConversion().catch((error) => console.error(error));
   }
 
@@ -535,7 +593,7 @@ function renderConverter(container: HTMLElement): void {
     phase = 'idle';
     cancelRequested = false;
     cancelling = false;
-    setStatus('Abgebrochen.', 'info');
+    setStatus((t) => t.canceled, 'info');
     renderChrome();
     void loadPendingFiles();
   }
@@ -567,7 +625,7 @@ function renderConverter(container: HTMLElement): void {
         item.outputSize = result.outputs.reduce((sum, output) => sum + (output.size ?? 0), 0);
         outcomes[index] = { ok: true, outputs: result.outputs };
       } else {
-        const message = result.error ?? 'Die Datei konnte nicht umgewandelt werden.';
+        const message = localizedError(result.error ?? messages.convertFailed, language);
         item.state = 'error';
         item.error = message;
         item.progress = undefined;
@@ -576,7 +634,7 @@ function renderConverter(container: HTMLElement): void {
     } catch (error) {
       if (cancelRequested) return;
       console.error(error);
-      const message = 'Beim Umwandeln ist ein Fehler aufgetreten.';
+      const message = localizedError(messages.convertError, language);
       item.state = 'error';
       item.error = message;
       item.progress = undefined;
@@ -607,7 +665,7 @@ function renderConverter(container: HTMLElement): void {
       console.error(error);
       phase = 'idle';
       totalCount = 0;
-      setStatus('Die Umwandlung konnte nicht gestartet werden.', 'error');
+      setStatus((t) => t.conversionStartFailed, 'error');
       renderChrome();
       return;
     }
@@ -660,12 +718,13 @@ function renderConverter(container: HTMLElement): void {
     }
 
     const successes: { item: QueueItem; outputs: OutputFile[] }[] = [];
-    const failures: { item: QueueItem; message: string }[] = [];
+    const failures: { item: QueueItem; message: LocalizedError }[] = [];
+    const notConverted = localizedError(messages.fileNotConverted, language);
     for (let index = 0; index < total; index += 1) {
       const item = items[index];
       const outcome = outcomes[index];
       if (!outcome) {
-        failures.push({ item, message: 'Die Datei wurde nicht umgewandelt.' });
+        failures.push({ item, message: notConverted });
       } else if (outcome.ok) {
         successes.push({ item, outputs: outcome.outputs });
       } else {
@@ -676,9 +735,15 @@ function renderConverter(container: HTMLElement): void {
     if (successes.length === 0) {
       phase = 'idle';
       syncRowStates();
-      let message = 'Keine Datei konnte umgewandelt werden.';
-      if (failures.length === 1) message = failures[0].message;
-      else if (failures.length > 1) message = `${failures.length} Dateien fehlgeschlagen. ${failures[0].message}`;
+      let message: StatusText = (t) => t.noFileConverted;
+      if (failures.length === 1) {
+        const firstMessage = failures[0].message;
+        message = () => localizeError(firstMessage, language);
+      } else if (failures.length > 1) {
+        const count = failures.length;
+        const firstMessage = failures[0].message;
+        message = (t) => t.filesFailed(count, localizeError(firstMessage, language));
+      }
       setStatus(message, 'error');
       renderChrome();
       void loadPendingFiles();
@@ -694,11 +759,15 @@ function renderConverter(container: HTMLElement): void {
       for (const output of outputs) entries.push({ ...output, directory });
     }
     const autoSave = beside && entries.every((entry) => entry.directory);
-    if (autoSave) setStatus('Wird gespeichert…');
-    else setStatus(entries.length > 1 ? 'Fertig. Zielordner wählen…' : 'Fertig. Speicherort wählen…');
+    if (autoSave) setStatus((t) => t.savingStatus);
+    else {
+      setStatus((t) =>
+        entries.length > 1 ? t.doneChooseFolder : t.doneChooseLocation,
+      );
+    }
     renderChrome();
 
-    let message = 'Nicht gespeichert.';
+    let message: StatusText = (t) => t.notSaved;
     let kind: 'info' | 'error' | 'done' = 'info';
     let savedPath = '';
     try {
@@ -708,10 +777,10 @@ function renderConverter(container: HTMLElement): void {
           savedPath = savedOne.path ?? '';
           if (failures.length > 0) {
             kind = 'error';
-            message = `1 von ${total} Dateien gespeichert.`;
+            message = (t) => t.savedOfMany(1, total);
           } else {
             kind = 'done';
-            message = 'Gespeichert.';
+            message = (t) => t.saved;
           }
         }
       } else {
@@ -722,13 +791,15 @@ function renderConverter(container: HTMLElement): void {
           savedPath = savedMany.path ?? '';
           if (failedSave > 0) {
             kind = 'error';
-            message = `${savedCount} von ${entries.length} Dateien gespeichert. ${failedSave} nicht gespeichert.`;
+            const entryCount = entries.length;
+            message = (t) => `${t.savedOfMany(savedCount, entryCount)} ${t.notSavedCount(failedSave)}`;
           } else if (failures.length > 0) {
             kind = 'error';
-            message = `${successes.length} von ${total} Dateien gespeichert.`;
+            const successCount = successes.length;
+            message = (t) => t.savedOfMany(successCount, total);
           } else {
             kind = 'done';
-            message = `${savedCount} Dateien gespeichert.`;
+            message = (t) => t.filesSaved(savedCount);
           }
         }
       }
@@ -736,7 +807,7 @@ function renderConverter(container: HTMLElement): void {
       console.error(saveError);
       phase = 'idle';
       syncRowStates();
-      setStatus('Speichern fehlgeschlagen. Prüfe, ob der Zielort beschreibbar ist.', 'error');
+      setStatus((t) => t.saveFailedHint, 'error');
       renderChrome();
       void loadPendingFiles();
       return;
@@ -779,22 +850,22 @@ function renderConverter(container: HTMLElement): void {
     if (updateBusy) return;
     updateBusy = true;
     checkingManual = manual;
-    if (manual) setStatus('Suche nach Updates…');
+    if (manual) setStatus((t) => t.searchingUpdates);
     renderChrome();
     try {
       const found = await check();
       if (found) {
         availableUpdate = found;
-        if (phase === 'idle' && (manual || status === '')) {
-          setStatus(`Update ${found.version} verfügbar.`, 'info');
+        if (phase === 'idle' && (manual || status === null)) {
+          setStatus((t) => t.updateAvailable(found.version), 'info');
         }
       } else {
         availableUpdate = null;
-        if (manual) setStatus('Mini Converter ist aktuell.', 'done');
+        if (manual) setStatus((t) => t.upToDate, 'done');
       }
     } catch (error) {
       console.error(error);
-      if (manual) setStatus('Updateprüfung nicht möglich. Prüfe die Internetverbindung.', 'error');
+      if (manual) setStatus((t) => t.updateCheckFailed, 'error');
     } finally {
       updateBusy = false;
       checkingManual = false;
@@ -807,31 +878,32 @@ function renderConverter(container: HTMLElement): void {
     const update = availableUpdate;
     phase = 'updating';
     updateBusy = true;
-    setStatus('Update wird geladen…');
+    setStatus((t) => t.downloadingUpdate);
     let downloaded = 0;
     let contentLength = 0;
     try {
       await update.downloadAndInstall((event) => {
         if (event.event === 'Started') {
-          contentLength = event.data.contentLength ?? 0;
-          setStatus(contentLength > 0 ? 'Update wird geladen… 0 %' : 'Update wird geladen…');
+          const length = event.data.contentLength ?? 0;
+          contentLength = length;
+          setStatus((t) => (length > 0 ? t.downloadingUpdatePercent(0) : t.downloadingUpdate));
         } else if (event.event === 'Progress') {
           downloaded += event.data.chunkLength;
           if (contentLength > 0) {
             const percent = Math.min(100, Math.round((downloaded / contentLength) * 100));
-            setStatus(`Update wird geladen… ${percent} %`);
+            setStatus((t) => t.downloadingUpdatePercent(percent));
           }
         } else if (event.event === 'Finished') {
-          setStatus('Update wird installiert…');
+          setStatus((t) => t.installingUpdate);
         }
       });
-      setStatus('Update wird installiert…');
+      setStatus((t) => t.installingUpdate);
       await relaunch();
     } catch (error) {
       console.error(error);
       phase = 'idle';
       updateBusy = false;
-      setStatus('Update fehlgeschlagen. Bitte später erneut versuchen.', 'error');
+      setStatus((t) => t.updateFailed, 'error');
       renderChrome();
     }
   }
@@ -839,7 +911,7 @@ function renderConverter(container: HTMLElement): void {
   formatsButton.addEventListener('click', () => {
     void window.mini.openFormats().catch((error) => {
       console.error(error);
-      setStatus('Das Formate-Fenster konnte nicht geöffnet werden.', 'error');
+      setStatus((t) => t.openFormatsFailed, 'error');
     });
   });
 
@@ -892,7 +964,7 @@ function renderConverter(container: HTMLElement): void {
     if (!revealPath) return;
     void window.mini.revealInExplorer(revealPath).catch((error) => {
       console.error(error);
-      setStatus('Der Ordner konnte nicht im Explorer geöffnet werden.', 'error');
+      setStatus((t) => t.revealFailed, 'error');
     });
   });
 
@@ -904,6 +976,8 @@ function renderConverter(container: HTMLElement): void {
     if (phase !== 'idle') return;
     void runConversions();
   });
+
+  void onLanguageChange((value) => applyLanguageChoice(normalizeLanguage(value))).catch(() => undefined);
 
   void onFileDrop({
     onEnter: () => {
@@ -935,7 +1009,8 @@ function renderConverter(container: HTMLElement): void {
     updateProgressStatus();
   });
 
-  renderQueue();
+  void window.mini.setLanguage(language).catch(() => undefined);
+  applyLanguage();
   window.setTimeout(() => {
     void checkForUpdates(false);
   }, UPDATE_CHECK_DELAY_MS);
