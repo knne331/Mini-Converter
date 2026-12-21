@@ -195,7 +195,7 @@ Die Update-URL der App zeigt immer auf das neueste Release. Das neue Release mus
 | `.signpath/artifact-configurations/` | SignPath-Artefaktkonfigurationen für App und Installer |
 | `CODE_SIGNING_POLICY.md` | Öffentliche Richtlinie zu Codesignierung, Team und Datenschutz |
 | `build/` | App-Symbole |
-| `docs/` | README-Screenshot, Codesignierungs-Leitfaden und SignPath-Einrichtungsanleitung |
+| `docs/` | README-Screenshots, Codesignierungs-Leitfaden und SignPath-Einrichtungsanleitung |
 | `src-tauri/keys/` | Lokaler Signierschlüssel (nicht im Repository) |
 
 ## Lizenz

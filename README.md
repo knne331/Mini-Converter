@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshot.png" alt="Mini Converter main window" width="360">
+  <img src="docs/screenshot-en.png" alt="Mini Converter main window in English" width="360">
 </p>
 
 Mini Converter converts images, PDFs, audio, video, text, subtitles, and data files on your PC. Your files stay on your computer. There are no uploads, no account, no ads, and no telemetry.
@@ -195,7 +195,7 @@ The app's update URL always points to the latest release. The new release must t
 | `.signpath/artifact-configurations/` | SignPath artifact configurations for the app and installer |
 | `CODE_SIGNING_POLICY.md` | Public code signing, team, and privacy policy |
 | `build/` | App icons |
-| `docs/` | README screenshot, code-signing guide, and SignPath setup guide |
+| `docs/` | README screenshots, code-signing guide, and SignPath setup guide |
 | `src-tauri/keys/` | Local signing key (not in the repository) |
 
 ## License
