@@ -13,7 +13,7 @@
 
 ### Changed
 
-- The English README now shows the app in English (`docs/screenshot-en.png`), including the language gear button.
+- Both README screenshots now show the current app with the language gear button: `docs/screenshot-en.png` for the English README and an updated `docs/screenshot.png` for the German README.
 - `scripts/build-installer.mjs` now accepts `TAURI_SIGNING_PRIVATE_KEY` from the environment, so GitHub Actions can use the updater key from repository secrets.
 - The SignPath workflow now starts only manually (`workflow_dispatch`). Tag pushes no longer start failing runs or send failure emails before setup. After SignPath setup, uncomment the three tag-trigger lines in the workflow to run automatically on version tags.
 
