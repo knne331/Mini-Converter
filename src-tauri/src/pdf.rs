@@ -5,12 +5,16 @@ use crate::i18n::{is_english, tr};
 use crate::imaging::{encode_image_to_file, encode_jpeg, encode_png, fit_width, is_high_bit_depth, rgba_planes};
 use crate::types::{OutputFile, Settings};
 use hayro::hayro_interpret::InterpreterSettings;
+use hayro::hayro_syntax::page::Page;
 use hayro::hayro_syntax::{LoadPdfError, Pdf};
 use hayro::vello_cpu::color::palette::css::WHITE;
 use hayro::{render, PixmapSettings, RenderCache, RenderSettings};
 use image::DynamicImage;
 use std::io::Write;
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::mpsc::{self, RecvTimeoutError};
+use std::time::Duration;
 
 /// PDF pages can be at most 200 inches (14400 points) per side.
 const PDF_MAX_PAGE_SIDE: f64 = 14_400.0;
@@ -362,6 +366,27 @@ fn classify_pdf_load_error(error: LoadPdfError, encrypted_hint: bool) -> AppErro
     }
 }
 
+fn render_pdf_page<'a>(
+    page: &'a Page<'a>,
+    cache: &RenderCache<'a>,
+    interpreter: &InterpreterSettings,
+    render_settings: &RenderSettings,
+    pixmap_settings: &PixmapSettings,
+) -> Result<DynamicImage, AppError> {
+    let rendered = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        render(page, cache, interpreter, render_settings, pixmap_settings)
+    }))
+    .map_err(|_| AppError::user(pdf_broken_message()))?;
+    let width = u32::from(rendered.width());
+    let height = u32::from(rendered.height());
+    if width == 0 || height == 0 {
+        return Err(AppError::user(pdf_broken_message()));
+    }
+    let image = image::RgbaImage::from_raw(width, height, rendered.data_as_u8_slice().to_vec())
+        .ok_or_else(|| AppError::user(pdf_broken_message()))?;
+    Ok(DynamicImage::ImageRgba8(image))
+}
+
 /// Render every PDF page to an image file in `out_dir`.
 pub fn convert_pdf_to_images(
     input_path: &Path,
@@ -390,7 +415,6 @@ pub fn convert_pdf_to_images(
 
     let scale = f32::from(settings.pdf_scale.clamp(1, 4));
     let pad = std::cmp::max(2, total.to_string().len());
-    let cache = RenderCache::new();
     let interpreter = InterpreterSettings::default();
     let render_settings = RenderSettings::default();
     let pixmap_settings = PixmapSettings {
@@ -398,12 +422,8 @@ pub fn convert_pdf_to_images(
         y_scale: scale,
         bg_color: WHITE,
     };
-
-    let mut outputs: Vec<OutputFile> = Vec::with_capacity(total);
-    for (index, page) in pdf.pages().iter().enumerate() {
-        crate::convert::ensure_not_cancelled()?;
-        let page_number = index + 1;
-        let label = if total > 1 {
+    let page_label = |page_number: usize| -> Option<String> {
+        if total > 1 {
             Some(if is_english() {
                 format!("Page {page_number} of {total}")
             } else {
@@ -411,31 +431,16 @@ pub fn convert_pdf_to_images(
             })
         } else {
             None
-        };
-        let progress_value =
-            (8.0 + (index as f64 / total as f64) * 88.0).round().clamp(0.0, 100.0) as u8;
-        progress(progress_value, label.as_deref());
-
-        let rendered = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            render(
-                page,
-                &cache,
-                &interpreter,
-                &render_settings,
-                &pixmap_settings,
-            )
-        }))
-        .map_err(|_| AppError::user(pdf_broken_message()))?;
-
-        let width = u32::from(rendered.width());
-        let height = u32::from(rendered.height());
-        if width == 0 || height == 0 {
-            return Err(AppError::user(pdf_broken_message()));
         }
-        let image = image::RgbaImage::from_raw(width, height, rendered.data_as_u8_slice().to_vec())
-            .ok_or_else(|| AppError::user(pdf_broken_message()))?;
-        let dynamic = DynamicImage::ImageRgba8(image);
+    };
+    let progress_for = |finished: usize| -> u8 {
+        (8.0 + (finished as f64 / total as f64) * 88.0)
+            .round()
+            .clamp(0.0, 100.0) as u8
+    };
 
+    let finish_page = |index: usize, dynamic: &DynamicImage| -> Result<OutputFile, AppError> {
+        let page_number = index + 1;
         let suffix = if total > 1 {
             format!("-{page_number:0pad$}")
         } else {
@@ -445,21 +450,147 @@ pub fn convert_pdf_to_images(
         let destination = out_dir.join(&output_name);
 
         if target == "png" && settings.max_width.is_none() {
-            let bytes = encode_png(&dynamic, false, None)?;
+            let bytes = encode_png(dynamic, false, None)?;
             std::fs::write(&destination, bytes)
                 .map_err(|error| AppError::other(error.to_string()))?;
         } else {
-            encode_image_to_file(&dynamic, false, None, target, settings, &destination, out_dir)?;
+            encode_image_to_file(dynamic, false, None, target, settings, &destination, out_dir)?;
         }
 
         let size = std::fs::metadata(&destination)
             .map_err(|error| AppError::other(error.to_string()))?
             .len();
-        outputs.push(OutputFile {
+        Ok(OutputFile {
             name: output_name,
             path: destination.to_string_lossy().to_string(),
             size,
+        })
+    };
+
+    let cores = std::thread::available_parallelism()
+        .map(|count| count.get())
+        .unwrap_or(1);
+    let worker_count = (cores / 2).clamp(1, 4).min(total);
+    let mut outputs: Vec<OutputFile> = Vec::with_capacity(total);
+
+    if worker_count <= 1 {
+        let pages = pdf.pages();
+        let cache = RenderCache::new();
+        for index in 0..total {
+            crate::convert::ensure_not_cancelled()?;
+            let dynamic = render_pdf_page(
+                &pages[index],
+                &cache,
+                &interpreter,
+                &render_settings,
+                &pixmap_settings,
+            )?;
+            outputs.push(finish_page(index, &dynamic)?);
+            let finished = index + 1;
+            progress(progress_for(finished), page_label(finished).as_deref());
+        }
+    } else {
+        enum PageMessage {
+            Finished(usize, Result<OutputFile, AppError>),
+            WorkerDone,
+        }
+        let (sender, receiver) = mpsc::channel::<PageMessage>();
+        let next_page = AtomicUsize::new(0);
+        let stop = AtomicBool::new(false);
+        let mut slots: Vec<Option<Result<OutputFile, AppError>>> =
+            (0..total).map(|_| None).collect();
+
+        std::thread::scope(|scope| {
+            for _ in 0..worker_count {
+                let sender = sender.clone();
+                let pdf = &pdf;
+                let finish_page = &finish_page;
+                let interpreter = &interpreter;
+                let render_settings = &render_settings;
+                let pixmap_settings = &pixmap_settings;
+                let next_page = &next_page;
+                let stop = &stop;
+                scope.spawn(move || {
+                    let pages = pdf.pages();
+                    let cache = RenderCache::new();
+                    loop {
+                        if stop.load(Ordering::Relaxed) || crate::convert::is_cancelled() {
+                            break;
+                        }
+                        let index = next_page.fetch_add(1, Ordering::Relaxed);
+                        if index >= total {
+                            break;
+                        }
+                        let result = render_pdf_page(
+                            &pages[index],
+                            &cache,
+                            interpreter,
+                            render_settings,
+                            pixmap_settings,
+                        )
+                        .and_then(|dynamic| finish_page(index, &dynamic));
+                        let failed = result.is_err();
+                        if sender.send(PageMessage::Finished(index, result)).is_err() {
+                            break;
+                        }
+                        if failed {
+                            break;
+                        }
+                    }
+                    let _ = sender.send(PageMessage::WorkerDone);
+                });
+            }
+            drop(sender);
+
+            let mut workers_left = worker_count;
+            let mut finished = 0usize;
+            let mut last_progress = 6u8;
+            while workers_left > 0 {
+                if crate::convert::is_cancelled() {
+                    stop.store(true, Ordering::Relaxed);
+                }
+                match receiver.recv_timeout(Duration::from_millis(100)) {
+                    Ok(PageMessage::Finished(index, result)) => {
+                        let failed = result.is_err();
+                        slots[index] = Some(result);
+                        finished += 1;
+                        let value = progress_for(finished);
+                        if value > last_progress {
+                            last_progress = value;
+                            progress(value, page_label(finished).as_deref());
+                        }
+                        if failed {
+                            stop.store(true, Ordering::Relaxed);
+                        }
+                    }
+                    Ok(PageMessage::WorkerDone) => workers_left -= 1,
+                    Err(RecvTimeoutError::Timeout) => {}
+                    Err(RecvTimeoutError::Disconnected) => break,
+                }
+            }
         });
+
+        if crate::convert::is_cancelled() {
+            crate::convert::ensure_not_cancelled()?;
+        }
+        let mut first_error: Option<AppError> = None;
+        for slot in slots {
+            match slot {
+                Some(Ok(output)) => outputs.push(output),
+                Some(Err(error)) => {
+                    if first_error.is_none() {
+                        first_error = Some(error);
+                    }
+                }
+                None => {}
+            }
+        }
+        if let Some(error) = first_error {
+            return Err(error);
+        }
+        if outputs.len() != total {
+            return Err(AppError::user(pdf_broken_message()));
+        }
     }
 
     progress(100, None);
@@ -515,6 +646,154 @@ mod tests {
         }
         assert!(mentions_encryption(b"trailer << /Encrypt 12 0 R >>"));
         assert!(!mentions_encryption(b"trailer << /Encrypted false >>"));
+    }
+
+    fn multipage_pdf(pages: usize) -> Vec<u8> {
+        const COLORS: [(u8, u8, u8); 5] = [
+            (255, 0, 0),
+            (0, 255, 0),
+            (0, 0, 255),
+            (255, 255, 0),
+            (255, 0, 255),
+        ];
+        let mut objects: Vec<Vec<u8>> = Vec::new();
+        objects.push(b"<< /Type /Catalog /Pages 2 0 R >>".to_vec());
+        let kids = (0..pages)
+            .map(|index| format!("{} 0 R", index + 3))
+            .collect::<Vec<_>>()
+            .join(" ");
+        objects.push(format!("<< /Type /Pages /Kids [{kids}] /Count {pages} >>").into_bytes());
+        let content_start = pages + 3;
+        for index in 0..pages {
+            objects.push(
+                format!(
+                    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 64 64] /Contents {} 0 R >>",
+                    content_start + index
+                )
+                .into_bytes(),
+            );
+        }
+        for index in 0..pages {
+            let (red, green, blue) = COLORS[index % COLORS.len()];
+            let content = format!(
+                "{:.4} {:.4} {:.4} rg 0 0 64 64 re f",
+                red as f64 / 255.0,
+                green as f64 / 255.0,
+                blue as f64 / 255.0
+            );
+            objects.push(stream_object("", content.as_bytes()));
+        }
+
+        let mut out = Vec::new();
+        out.extend_from_slice(b"%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
+        let mut offsets = Vec::with_capacity(objects.len());
+        for (index, object) in objects.iter().enumerate() {
+            offsets.push(out.len());
+            out.extend_from_slice(format!("{} 0 obj\n", index + 1).as_bytes());
+            out.extend_from_slice(object);
+            out.extend_from_slice(b"\nendobj\n");
+        }
+        let xref_offset = out.len();
+        let size = offsets.len() + 1;
+        out.extend_from_slice(format!("xref\n0 {size}\n0000000000 65535 f \n").as_bytes());
+        for offset in offsets {
+            out.extend_from_slice(format!("{offset:010} 00000 n \n").as_bytes());
+        }
+        out.extend_from_slice(
+            format!(
+                "trailer\n<< /Size {size} /Root 1 0 R >>\nstartxref\n{xref_offset}\n%%EOF\n"
+            )
+            .as_bytes(),
+        );
+        out
+    }
+
+    #[test]
+    fn renders_multipage_pdf_outputs_in_page_order() {
+        let dir = std::env::temp_dir().join(format!(
+            "converter-pdf-pages-test-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        let out_dir = dir.join("out");
+        std::fs::create_dir_all(&out_dir).expect("create output dir");
+        let input = dir.join("mehrseitig.pdf");
+        std::fs::write(&input, multipage_pdf(5)).expect("write pdf");
+
+        let progress = std::sync::Mutex::new(Vec::new());
+        let (outputs, _) = convert_pdf_to_images(
+            &input,
+            "png",
+            &Settings::default(),
+            "seite",
+            &out_dir,
+            &|value, label| {
+                progress
+                    .lock()
+                    .expect("progress lock")
+                    .push((value, label.map(str::to_string)));
+            },
+        )
+        .expect("convert multipage pdf");
+
+        let expected_colors = [
+            [255u8, 0, 0],
+            [0, 255, 0],
+            [0, 0, 255],
+            [255, 255, 0],
+            [255, 0, 255],
+        ];
+        assert_eq!(outputs.len(), 5);
+        for (index, output) in outputs.iter().enumerate() {
+            let expected = format!("seite-{:02}.png", index + 1);
+            assert_eq!(output.name, expected);
+            let bytes = std::fs::read(&output.path).expect("read page png");
+            assert!(bytes.starts_with(&[0x89, 0x50, 0x4e, 0x47]));
+            assert_eq!(output.size, bytes.len() as u64);
+            let decoded = image::load_from_memory(&bytes)
+                .expect("decode output page")
+                .to_rgb8();
+            let pixel = decoded.get_pixel(decoded.width() / 2, decoded.height() / 2).0;
+            let channels = expected_colors[index];
+            for channel in 0..3 {
+                let high = channels[channel] > 128;
+                if high {
+                    assert!(pixel[channel] > 200, "page {} pixel {:?}", index + 1, pixel);
+                } else {
+                    assert!(pixel[channel] < 55, "page {} pixel {:?}", index + 1, pixel);
+                }
+            }
+        }
+        let events = progress.into_inner().expect("progress into inner");
+        assert!(events.iter().any(|(value, _)| *value == 100));
+        assert!(events.windows(2).all(|pair| pair[0].0 <= pair[1].0));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn reports_pdf_page_write_errors() {
+        let dir = std::env::temp_dir().join(format!(
+            "converter-pdf-write-error-test-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("create test dir");
+        let input = dir.join("mehrseitig.pdf");
+        std::fs::write(&input, multipage_pdf(5)).expect("write pdf");
+        let not_a_folder = dir.join("kein-ordner");
+        std::fs::write(&not_a_folder, b"x").expect("write blocker file");
+
+        let result = convert_pdf_to_images(
+            &input,
+            "png",
+            &Settings::default(),
+            "seite",
+            &not_a_folder,
+            &|_, _| {},
+        );
+        assert!(result.is_err());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

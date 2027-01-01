@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.3.0 – 2027-01-01
+
+### Changed
+
+- Faster video conversion: H.264 output (MP4, MKV, MOV, TS, 3GP) uses the `veryfast` x264 preset at the same CRF 15 quality, and WebM VP9 uses `cpu-used 4`. Output files from the fast preset can be somewhat larger; streams that can be copied are still copied unchanged.
+- Faster PNG output and PDF pages: PNG uses the standard lossless compression level instead of the slowest level. Files stay lossless and only get slightly larger.
+- More parallel work: fast conversions use up to six workers on processors with enough cores (at least three). Audio files convert two at a time on systems with at least six logical cores. Multi-page PDFs render up to four pages in parallel (two pages on quad-core CPUs), with at most one PDF job at a time, or two on systems with at least 12 logical cores, to avoid CPU oversubscription. Video conversions still run one at a time so each video gets the full CPU.
+- Release builds use thin link-time optimization for faster compiled code.
+
 ## 2.2.0 – 2026-12-21
 
 ### New

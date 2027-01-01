@@ -469,7 +469,7 @@ fn encode_jpeg_fallback(image: &DynamicImage, quality: u8, icc_profile: Option<&
 
 pub fn encode_png(image: &DynamicImage, has_alpha: bool, icc_profile: Option<&[u8]>) -> Result<Vec<u8>, AppError> {
     let mut out = Vec::new();
-    let mut encoder = PngEncoder::new_with_quality(&mut out, CompressionType::Best, PngFilter::Adaptive);
+    let mut encoder = PngEncoder::new_with_quality(&mut out, CompressionType::Default, PngFilter::Adaptive);
     if let Some(icc) = icc_profile.filter(|icc| !icc.is_empty()) {
         encoder
             .set_icc_profile(icc.to_vec())

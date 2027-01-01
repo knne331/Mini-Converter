@@ -32,7 +32,8 @@ const STORAGE_LAST_DIR = 'mini.lastSaveDir';
 const STORAGE_BESIDE = 'mini.saveBesideSource';
 const STORAGE_TARGETS = 'mini.targetFormats';
 const MAX_ITEMS = 200;
-const PARALLEL_JOBS = 3;
+const MAX_FAST_JOBS = 6;
+const PARALLEL_AUDIO_JOBS = 2;
 const UPDATE_CHECK_DELAY_MS = 2500;
 
 type Phase = 'idle' | 'converting' | 'saving' | 'updating';
@@ -123,13 +124,26 @@ function formatBytes(bytes: number, language: Language): string {
   return `${formatted} ${units[unit]}`;
 }
 
-function isMediaJob(item: QueueItem): boolean {
-  if (item.file.category === 'audio' || item.file.category === 'video') return true;
+function isVideoJob(item: QueueItem): boolean {
+  if (item.file.category === 'video') return true;
   return (
     item.file.category === 'visual' &&
     item.file.ext === 'gif' &&
     (VIDEO_OUTPUTS as readonly string[]).includes(item.target)
   );
+}
+
+function fastJobLimit(): number {
+  const cores = navigator.hardwareConcurrency || 4;
+  return Math.max(3, Math.min(MAX_FAST_JOBS, cores - 1));
+}
+
+function pdfJobLimit(): number {
+  return (navigator.hardwareConcurrency || 4) >= 12 ? 2 : 1;
+}
+
+function isPdfJob(item: QueueItem): boolean {
+  return item.file.category === 'visual' && item.file.ext === 'pdf';
 }
 
 function itemMetaText(item: QueueItem, t: Messages, language: Language): string {
@@ -677,15 +691,19 @@ function renderConverter(container: HTMLElement): void {
     const total = items.length;
     const outcomes: (ItemOutcome | undefined)[] = new Array(total);
     const fastIndexes: number[] = [];
-    const mediaIndexes: number[] = [];
+    const pdfIndexes: number[] = [];
+    const audioIndexes: number[] = [];
+    const videoIndexes: number[] = [];
     items.forEach((item, index) => {
-      if (isMediaJob(item)) mediaIndexes.push(index);
+      if (isVideoJob(item)) videoIndexes.push(index);
+      else if (item.file.category === 'audio') audioIndexes.push(index);
+      else if (isPdfJob(item)) pdfIndexes.push(index);
       else fastIndexes.push(index);
     });
 
-    const runFastLane = async (): Promise<void> => {
+    const runLane = async (indexes: number[], limit: number): Promise<void> => {
       let cursor = 0;
-      const workerCount = Math.min(PARALLEL_JOBS, fastIndexes.length);
+      const workerCount = Math.min(limit, indexes.length);
       const workers: Promise<void>[] = [];
       for (let worker = 0; worker < workerCount; worker += 1) {
         workers.push(
@@ -693,7 +711,7 @@ function renderConverter(container: HTMLElement): void {
             while (!cancelRequested) {
               const position = cursor;
               cursor += 1;
-              const next = fastIndexes[position];
+              const next = indexes[position];
               if (next === undefined) return;
               await convertItem(next, outcomes);
             }
@@ -703,14 +721,14 @@ function renderConverter(container: HTMLElement): void {
       await Promise.all(workers);
     };
 
-    const runMediaLane = async (): Promise<void> => {
-      for (const index of mediaIndexes) {
-        if (cancelRequested) break;
-        await convertItem(index, outcomes);
-      }
-    };
-
-    await Promise.all([runFastLane(), runMediaLane()]);
+    const fastLimit = fastJobLimit();
+    const audioLimit = fastLimit >= 5 ? PARALLEL_AUDIO_JOBS : 1;
+    await Promise.all([
+      runLane(fastIndexes, fastLimit),
+      runLane(pdfIndexes, pdfJobLimit()),
+      runLane(audioIndexes, audioLimit),
+      runLane(videoIndexes, 1),
+    ]);
     activeTasks.clear();
     if (cancelRequested) {
       finishCancel();

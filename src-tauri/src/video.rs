@@ -1,7 +1,7 @@
 //! Video conversion through the embedded FFmpeg binary, ported from Mini Converter.
 //!
 //! Compatible streams are copied without re-encoding; otherwise FFmpeg encodes
-//! with high-quality settings and preserves resolution, frame rate and pixel format.
+//! with fast high-quality settings and preserves resolution, frame rate and pixel format.
 
 use crate::audio::{
     is_float_sample_fmt, is_lossless_codec, lossy_bitrate, PCM_BIG_FLOAT, PCM_BIG_INT, PCM_LITTLE,
@@ -103,7 +103,7 @@ fn video_encode_args(target: &str, info: &MediaInfo) -> Result<Vec<String>, AppE
             "-c:v".into(),
             "libx264".into(),
             "-preset".into(),
-            "medium".into(),
+            "veryfast".into(),
             "-crf".into(),
             "15".into(),
             "-pix_fmt".into(),
@@ -121,7 +121,7 @@ fn video_encode_args(target: &str, info: &MediaInfo) -> Result<Vec<String>, AppE
             "-deadline".into(),
             "good".into(),
             "-cpu-used".into(),
-            "3".into(),
+            "4".into(),
             "-pix_fmt".into(),
             vp9_pixel_format(info.video_pix_fmt.as_deref()),
         ],
@@ -133,7 +133,7 @@ fn video_encode_args(target: &str, info: &MediaInfo) -> Result<Vec<String>, AppE
             "-c:v".into(),
             "libx264".into(),
             "-preset".into(),
-            "medium".into(),
+            "veryfast".into(),
             "-crf".into(),
             "15".into(),
             "-pix_fmt".into(),
@@ -531,7 +531,10 @@ mod tests {
         assert_eq!(vp9_pixel_format(Some("rgb24")), "yuv420p");
 
         let (h264_args, _) = video_args("mkv", &mp4, false).expect("h264 encode");
+        assert!(h264_args.windows(2).any(|w| w == ["-preset", "veryfast"]));
         assert!(h264_args.windows(2).any(|w| w == ["-crf", "15"]));
+        let (vp9_args, _) = video_args("webm", &mp4, false).expect("vp9 encode");
+        assert!(vp9_args.windows(2).any(|w| w == ["-cpu-used", "4"]));
         let (audio_args, _) = video_args("mp4", &MediaInfo { audio_codec: Some("ac3".into()), audio_bitrate_kbps: Some(448), audio_channels: Some(6), ..mp4.clone() }, false).expect("audio args");
         assert!(audio_args.windows(2).any(|w| w == ["-b:a", "448k"]));
         let (lossless_args, _) = video_args("mp4", &MediaInfo { audio_codec: Some("flac".into()), audio_channels: Some(6), ..mp4.clone() }, false).expect("lossless audio args");

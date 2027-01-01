@@ -29,7 +29,7 @@ Dieses Repository enthält den Quellcode, die Releases und den signierten Update
 
 ## Download
 
-Hol dir die neueste Version auf der [Release-Seite](https://github.com/knne331/Mini-Converter/releases/latest). Der direkte Download heißt `MiniConverter-Setup.exe` und ist etwa 32 MB groß. Jedes Release enthält außerdem denselben Installer mit einer Versionsnummer im Namen, derzeit `Mini-Converter-2.2.0-Setup.exe`.
+Hol dir die neueste Version auf der [Release-Seite](https://github.com/knne331/Mini-Converter/releases/latest). Der direkte Download heißt `MiniConverter-Setup.exe` und ist etwa 32 MB groß. Jedes Release enthält außerdem denselben Installer mit einer Versionsnummer im Namen, derzeit `Mini-Converter-2.3.0-Setup.exe`.
 
 **[Mini Converter für Windows herunterladen](https://github.com/knne331/Mini-Converter/releases/latest/download/MiniConverter-Setup.exe)**
 
@@ -43,7 +43,7 @@ Jedes Release enthält eine `SHA256SUMS.txt`, um Downloads zu prüfen. Die Datei
 
 ### Windows-SmartScreen-Hinweis
 
-Der Installer 2.2.0 hat noch keine Windows-Codesignatur. Windows SmartScreen kann beim ersten Start eine Warnung wie „Windows hat Ihren PC geschützt“ anzeigen. Das Repository enthält den SignPath-Foundation-Workflow; signierte Installer werden veröffentlicht, sobald SignPath das Projekt freigibt. Prüfe die Datei mit `SHA256SUMS.txt`, wenn eine Warnung erscheint. Wenn der Hash übereinstimmt, starte die Datei über „Weitere Informationen“ → „Trotzdem ausführen“.
+Der Installer 2.3.0 hat noch keine Windows-Codesignatur. Windows SmartScreen kann beim ersten Start eine Warnung wie „Windows hat Ihren PC geschützt“ anzeigen. Das Repository enthält den SignPath-Foundation-Workflow; signierte Installer werden veröffentlicht, sobald SignPath das Projekt freigibt. Prüfe die Datei mit `SHA256SUMS.txt`, wenn eine Warnung erscheint. Wenn der Hash übereinstimmt, starte die Datei über „Weitere Informationen“ → „Trotzdem ausführen“.
 
 Prüfsumme unter Windows prüfen:
 
@@ -58,7 +58,7 @@ Der Wert von `Get-FileHash` muss mit dem Eintrag in `SHA256SUMS.txt` übereinsti
 
 - **Viele Formate:** Bilder, PDFs, Audio, Video, Text, Untertitel und Datendateien umwandeln.
 - **Mehrere Dateien:** Bis zu 200 Dateien in die Liste aufnehmen und in einem Lauf umwandeln.
-- **Schnell:** Bis zu drei schnelle Umwandlungen laufen parallel. Medien-Umwandlungen mit FFmpeg laufen nacheinander.
+- **Schnell:** Schnelle Umwandlungen laufen je nach Prozessor auf bis zu sechs parallelen Arbeitsplätzen. Audiodateien werden auf Systemen mit mindestens sechs logischen Prozessorkernen zu zweit gleichzeitig umgewandelt. Mehrseitige PDFs rendern bis zu vier Seiten parallel, wobei immer nur ein PDF-Auftrag läuft (zwei auf Systemen mit mindestens 12 logischen Prozessorkernen). Videos laufen einzeln. Die H.264- und VP9-Kodierung nutzt schnellere Hochqualitäts-Presets; die Dateien können dadurch etwas größer werden.
 - **Einfache Auswahl:** Zielformat pro Datei wählen oder „Alle auf …“ für alle passenden Dateien verwenden. Mini Converter merkt sich das zuletzt gewählte Zielformat.
 - **Dateigrößen auf einen Blick:** Zeigt die Größe vor und nach der Umwandlung für jede Datei.
 - **Flexibles Speichern:** Neben der Originaldatei oder in einem Ordner eigener Wahl speichern.
