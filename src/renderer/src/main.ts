@@ -8,7 +8,7 @@ import {
   normalizeFormat,
   outputOptionsFor,
 } from '../../shared/formats';
-import type { MiniFile, OutputFile, SaveItem } from '../../shared/types';
+import type { MiniFile, OutputFile, SaveItem, VideoGpuInfo } from '../../shared/types';
 import { onFileDrop, onLanguageChange, onOpenFiles } from './api';
 import { renderFormatsPage } from './formats-page';
 import {
@@ -22,7 +22,7 @@ import {
   type LocalizedError,
   type Messages,
 } from './i18n';
-import { createLanguagePicker } from './language-picker';
+import { createSettingsMenu, type VideoEncoderChoice } from './settings-menu';
 import './styles.css';
 
 const root = document.getElementById('root');
@@ -31,6 +31,7 @@ if (!root) throw new Error('Root element not found');
 const STORAGE_LAST_DIR = 'mini.lastSaveDir';
 const STORAGE_BESIDE = 'mini.saveBesideSource';
 const STORAGE_TARGETS = 'mini.targetFormats';
+const STORAGE_VIDEO_ENCODER = 'mini.videoEncoder';
 const MAX_ITEMS = 200;
 const MAX_FAST_JOBS = 6;
 const PARALLEL_AUDIO_JOBS = 2;
@@ -86,6 +87,10 @@ function storeValue(key: string, value: string): void {
   } catch {
     // The setting still works for this session.
   }
+}
+
+function normalizeVideoEncoder(value: string | null | undefined): VideoEncoderChoice {
+  return value === 'cpu' ? 'cpu' : 'gpu';
 }
 
 function loadRememberedTargets(): Record<string, string> {
@@ -172,6 +177,8 @@ function renderConverter(container: HTMLElement): void {
   let revealPath = '';
   let lastSaveDir = loadStored(STORAGE_LAST_DIR);
   let saveBesideSource = loadStored(STORAGE_BESIDE) === '1';
+  let videoEncoder: VideoEncoderChoice = normalizeVideoEncoder(loadStored(STORAGE_VIDEO_ENCODER));
+  let gpuInfo: VideoGpuInfo | null = null;
   let rememberedTargets = loadRememberedTargets();
   const activeTasks = new Map<string, ActiveTask>();
   let finishedCount = 0;
@@ -239,11 +246,24 @@ function renderConverter(container: HTMLElement): void {
 
   besideSource.checked = saveBesideSource;
 
-  const picker = createLanguagePicker({
+  const picker = createSettingsMenu({
     language,
     onChange: (next) => changeLanguage(next),
+    video: {
+      encoder: videoEncoder,
+      gpu: gpuInfo,
+      onChange: (next) => {
+        if (next === videoEncoder) return;
+        videoEncoder = next;
+        storeValue(STORAGE_VIDEO_ENCODER, videoEncoder);
+      },
+    },
   });
   container.append(picker.element);
+
+  function useGpuForConversions(): boolean {
+    return videoEncoder === 'gpu' && gpuInfo?.available !== false;
+  }
 
   function applyLanguageChoice(next: Language): void {
     if (next === language) return;
@@ -612,7 +632,11 @@ function renderConverter(container: HTMLElement): void {
     void loadPendingFiles();
   }
 
-  async function convertItem(index: number, outcomes: (ItemOutcome | undefined)[]): Promise<void> {
+  async function convertItem(
+    index: number,
+    outcomes: (ItemOutcome | undefined)[],
+    useGpu: boolean,
+  ): Promise<void> {
     const item = items[index];
     const jobId = createId();
     item.state = 'active';
@@ -630,7 +654,7 @@ function renderConverter(container: HTMLElement): void {
         category: item.file.category,
         inputFormat: item.file.ext,
         targetFormat: item.target,
-        settings: DEFAULT_SETTINGS,
+        settings: { ...DEFAULT_SETTINGS, useGpu },
       });
       if (cancelRequested) return;
       if (result.ok && result.outputs && result.outputs.length > 0) {
@@ -689,6 +713,7 @@ function renderConverter(container: HTMLElement): void {
     }
 
     const total = items.length;
+    const useGpu = useGpuForConversions();
     const outcomes: (ItemOutcome | undefined)[] = new Array(total);
     const fastIndexes: number[] = [];
     const pdfIndexes: number[] = [];
@@ -713,7 +738,7 @@ function renderConverter(container: HTMLElement): void {
               cursor += 1;
               const next = indexes[position];
               if (next === undefined) return;
-              await convertItem(next, outcomes);
+              await convertItem(next, outcomes, useGpu);
             }
           })(),
         );
@@ -1028,6 +1053,13 @@ function renderConverter(container: HTMLElement): void {
   });
 
   void window.mini.setLanguage(language).catch(() => undefined);
+  void window.mini
+    .videoGpuInfo()
+    .then((info) => {
+      gpuInfo = info;
+      picker.setVideoState(videoEncoder, gpuInfo);
+    })
+    .catch(() => undefined);
   applyLanguage();
   window.setTimeout(() => {
     void checkForUpdates(false);

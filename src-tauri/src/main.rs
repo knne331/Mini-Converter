@@ -18,6 +18,7 @@ mod subtitle;
 mod text;
 mod types;
 mod video;
+mod video_gpu;
 mod zip;
 
 use std::sync::Mutex;
@@ -75,6 +76,7 @@ fn main() {
             commands::select_files,
             commands::describe_paths,
             commands::take_pending_files,
+            commands::video_gpu_info,
             commands::begin_conversion,
             commands::convert_file,
             commands::cancel_conversion,

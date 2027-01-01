@@ -228,8 +228,18 @@ export function localizeError(error: LocalizedError | null | undefined, language
 }
 
 export interface Messages {
-  languageTitle: string;
-  languageMenuLabel: string;
+  settingsTitle: string;
+  settingsMenuLabel: string;
+  languageHeading: string;
+  videoEncodingHeading: string;
+  videoEncoderGpu: string;
+  videoEncoderGpuHint: string;
+  videoEncoderUnavailable: string;
+  videoEncoderCpu: string;
+  videoEncoderCpuHint: string;
+  videoEncoderGpuAvailable: (name: string) => string;
+  videoEncoderGpuUnavailable: string;
+  videoEncoderGpuScope: string;
   dropHere: string;
   dropOr: string;
   pickFiles: string;
@@ -314,8 +324,18 @@ export interface Messages {
 }
 
 const de: Messages = {
-  languageTitle: 'Sprache ändern',
-  languageMenuLabel: 'Sprache wählen',
+  settingsTitle: 'Einstellungen',
+  settingsMenuLabel: 'Einstellungen',
+  languageHeading: 'Sprache',
+  videoEncodingHeading: 'Video-Kodierung',
+  videoEncoderGpu: 'GPU',
+  videoEncoderGpuHint: 'meist schneller',
+  videoEncoderUnavailable: 'nicht verfügbar',
+  videoEncoderCpu: 'CPU',
+  videoEncoderCpuHint: 'langsamer',
+  videoEncoderGpuAvailable: (name) => `GPU verfügbar: ${name}`,
+  videoEncoderGpuUnavailable: 'Keine passende GPU gefunden. Es wird die CPU verwendet.',
+  videoEncoderGpuScope: 'Nur für H.264-Ziele (MP4, MOV, MKV, TS, 3GP) mit üblichen 8-Bit-4:2:0-Videos.',
   dropHere: 'Dateien hierher ziehen',
   dropOr: 'oder',
   pickFiles: 'Dateien auswählen',
@@ -410,7 +430,7 @@ const de: Messages = {
     audio:
       'Audio behält Abtastrate, Kanäle und Bittiefe, soweit das Zielformat sie unterstützt. Passen die Codecs zum Zielformat, wird der Ton ohne Neukodierung übernommen (z. B. FLAC → MKA). Sonst wird in hoher Qualität umgewandelt.',
     video:
-      'Video behält Auflösung, Bildrate und Farbtiefe, soweit das Zielformat sie unterstützt. Passen die Codecs zum Zielformat, wird das Video ohne Neukodierung übernommen (z. B. MP4 → MKV). Sonst wird in hoher Qualität umgewandelt. GIF behält Auflösung und Bildrate, hat aber nur 256 Farben.',
+      'Video behält Auflösung, Bildrate und Farbtiefe, soweit das Zielformat sie unterstützt. Passen die Codecs zum Zielformat, wird das Video ohne Neukodierung übernommen (z. B. MP4 → MKV). Sonst wird in hoher Qualität umgewandelt. In den Einstellungen lässt sich zwischen GPU (schneller) und CPU (langsamer) wählen. Die GPU beschleunigt H.264-Ziele (MP4, MOV, MKV, TS, 3GP) bei üblichen 8-Bit-4:2:0-Videos; andere Pixelformate (z. B. 10 Bit oder voller Farbumfang) sowie andere Ziele oder ein GPU-Fehler nutzen die CPU. GIF behält Auflösung und Bildrate, hat aber nur 256 Farben.',
     text: 'DOCX, ODT, PPTX und EPUB werden gelesen und in Text, Markdown oder HTML umgewandelt.',
     subtitle: 'ASS und SSA werden gelesen. Aus Untertiteln wird auch reiner Text.',
     data: 'XLSX wird als Tabelle gelesen und kann in jedes Datenformat gespeichert werden. Mehrere Blätter kommen mit: als Blatt-Spalte in CSV/TSV, sonst je Blatt benannt.',
@@ -418,8 +438,18 @@ const de: Messages = {
 };
 
 const en: Messages = {
-  languageTitle: 'Change language',
-  languageMenuLabel: 'Choose language',
+  settingsTitle: 'Settings',
+  settingsMenuLabel: 'Settings',
+  languageHeading: 'Language',
+  videoEncodingHeading: 'Video encoding',
+  videoEncoderGpu: 'GPU',
+  videoEncoderGpuHint: 'usually faster',
+  videoEncoderUnavailable: 'not available',
+  videoEncoderCpu: 'CPU',
+  videoEncoderCpuHint: 'slower',
+  videoEncoderGpuAvailable: (name) => `GPU available: ${name}`,
+  videoEncoderGpuUnavailable: 'No compatible GPU found. The CPU is used.',
+  videoEncoderGpuScope: 'Only for H.264 targets (MP4, MOV, MKV, TS, 3GP) with common 8-bit 4:2:0 videos.',
   dropHere: 'Drag files here',
   dropOr: 'or',
   pickFiles: 'Select files',
@@ -514,7 +544,7 @@ const en: Messages = {
     audio:
       'Audio keeps its sample rate, channels, and bit depth as far as the target format supports them. If the codecs match the target format, the audio is copied without re-encoding (e.g. FLAC → MKA). Otherwise it is converted in high quality.',
     video:
-      'Video keeps its resolution, frame rate, and color depth as far as the target format supports them. If the codecs match the target format, the video is copied without re-encoding (e.g. MP4 → MKV). Otherwise it is converted in high quality. GIF keeps its resolution and frame rate, but has only 256 colors.',
+      'Video keeps its resolution, frame rate, and color depth as far as the target format supports them. If the codecs match the target format, the video is copied without re-encoding (e.g. MP4 → MKV). Otherwise it is converted in high quality. In Settings you can choose between GPU (faster) and CPU (slower). The GPU speeds up H.264 targets (MP4, MOV, MKV, TS, 3GP) for common 8-bit 4:2:0 videos; other pixel formats (e.g. 10-bit or full range), other targets, or a GPU error use the CPU. GIF keeps its resolution and frame rate, but has only 256 colors.',
     text: 'DOCX, ODT, PPTX, and EPUB are read and converted to text, Markdown, or HTML.',
     subtitle: 'ASS and SSA are read. Subtitles can also be converted to plain text.',
     data: 'XLSX is read as a table and can be saved in any data format. Multiple sheets are included: as a sheet column in CSV/TSV, otherwise named per sheet.',

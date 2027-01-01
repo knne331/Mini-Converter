@@ -270,6 +270,7 @@ export const DEFAULT_SETTINGS: ConversionSettings = {
   pdfScale: 4,
   bitrate: 256,
   indent: 2,
+  useGpu: true,
 };
 
 const CATEGORY_FORMATS: Record<CategoryId, readonly string[]> = {

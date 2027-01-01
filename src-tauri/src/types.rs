@@ -81,6 +81,7 @@ pub struct SettingsInput {
     pub pdf_scale: SettingValue,
     pub bitrate: SettingValue,
     pub indent: SettingValue,
+    pub use_gpu: SettingValue,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -90,6 +91,7 @@ pub struct Settings {
     pub pdf_scale: u8,
     pub bitrate: u16,
     pub indent: u8,
+    pub use_gpu: bool,
 }
 
 impl Default for Settings {
@@ -100,6 +102,7 @@ impl Default for Settings {
             pdf_scale: 4,
             bitrate: 256,
             indent: 2,
+            use_gpu: true,
         }
     }
 }
@@ -139,6 +142,21 @@ fn numeric_four(value: &SettingValue) -> bool {
     matches!(value, SettingValue::Value(Value::Number(number)) if number.as_f64() == Some(4.0))
 }
 
+/// JavaScript `Boolean(value)` for the JSON types a caller can send. A missing
+/// field keeps the fallback so older callers default to GPU usage.
+fn js_boolean(value: &SettingValue, fallback: bool) -> bool {
+    match value {
+        SettingValue::Undefined => fallback,
+        SettingValue::Value(Value::Null) => false,
+        SettingValue::Value(Value::Bool(flag)) => *flag,
+        SettingValue::Value(Value::Number(number)) => number
+            .as_f64()
+            .is_some_and(|value| value != 0.0 && !value.is_nan()),
+        SettingValue::Value(Value::String(text)) => !text.is_empty(),
+        SettingValue::Value(Value::Array(_)) | SettingValue::Value(Value::Object(_)) => true,
+    }
+}
+
 impl Settings {
     /// Clamps the settings from the UI the same way as the original backend.
     pub fn normalize(input: Option<&SettingsInput>) -> Self {
@@ -164,6 +182,7 @@ impl Settings {
             pdf_scale: clamp_number(&input.pdf_scale, 1.0, 4.0, 4.0).round() as u8,
             bitrate: clamp_number(&input.bitrate, 64.0, 320.0, 256.0).round() as u16,
             indent: if numeric_four(&input.indent) { 4 } else { 2 },
+            use_gpu: js_boolean(&input.use_gpu, true),
         }
     }
 }
@@ -192,6 +211,7 @@ mod tests {
     fn normalizes_settings_like_the_ui_contract() {
         let defaults = Settings::normalize(None);
         assert_eq!(defaults, Settings::default());
+        assert!(defaults.use_gpu);
 
         let input = parse_settings(serde_json::json!({
             "quality": 250.4,
@@ -215,6 +235,27 @@ mod tests {
         assert_eq!(normalized.max_width, None);
         assert_eq!(normalized.indent, 2);
         assert_eq!(normalized.quality, 95);
+    }
+
+    #[test]
+    fn normalizes_gpu_choice_like_javascript() {
+        for (value, expected) in [
+            (serde_json::json!({ "useGpu": false }), false),
+            (serde_json::json!({ "useGpu": true }), true),
+            (serde_json::json!({ "useGpu": 0 }), false),
+            (serde_json::json!({ "useGpu": 1 }), true),
+            (serde_json::json!({ "useGpu": null }), false),
+            (serde_json::json!({ "useGpu": "" }), false),
+            (serde_json::json!({ "useGpu": "false" }), true),
+            (serde_json::json!({}), true),
+        ] {
+            let input = parse_settings(value.clone());
+            assert_eq!(
+                Settings::normalize(Some(&input)).use_gpu,
+                expected,
+                "value: {value}"
+            );
+        }
     }
 
     #[test]

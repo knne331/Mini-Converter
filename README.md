@@ -29,7 +29,7 @@ This repository contains the source code, releases, and the signed update channe
 
 ## Download
 
-Get the latest version from the [Releases page](https://github.com/knne331/Mini-Converter/releases/latest). The direct download is called `MiniConverter-Setup.exe` and is about 32 MB. Each release also includes the same installer with a versioned name, currently `Mini-Converter-2.3.0-Setup.exe`.
+Get the latest version from the [Releases page](https://github.com/knne331/Mini-Converter/releases/latest). The direct download is called `MiniConverter-Setup.exe` and is about 32 MB. Each release also includes the same installer with a versioned name, currently `Mini-Converter-2.4.0-Setup.exe`.
 
 **[Download Mini Converter for Windows](https://github.com/knne331/Mini-Converter/releases/latest/download/MiniConverter-Setup.exe)**
 
@@ -43,7 +43,7 @@ Every release includes a `SHA256SUMS.txt` file to verify downloads. The files `l
 
 ### Windows SmartScreen note
 
-The 2.3.0 installer does not have a Windows code signature yet. Windows SmartScreen may show a warning such as "Windows protected your PC" on first launch. The repository contains the SignPath Foundation signing workflow; signed installers will be published after SignPath approves the project. Check the file with `SHA256SUMS.txt` if a warning appears. If the hash matches, start the file via "More info" → "Run anyway".
+The 2.4.0 installer does not have a Windows code signature yet. Windows SmartScreen may show a warning such as "Windows protected your PC" on first launch. The repository contains the SignPath Foundation signing workflow; signed installers will be published after SignPath approves the project. Check the file with `SHA256SUMS.txt` if a warning appears. If the hash matches, start the file via "More info" → "Run anyway".
 
 Check the checksum on Windows:
 
@@ -58,14 +58,14 @@ The value from `Get-FileHash` must match the entry in `SHA256SUMS.txt`. The upda
 
 - **Many formats:** Convert images, PDFs, audio, video, text, subtitles, and data files.
 - **Multiple files:** Add up to 200 files to the list and convert them in one run.
-- **Fast:** Fast conversions run in parallel on up to six workers, depending on the processor. Audio files convert two at a time on systems with at least six logical cores. Multi-page PDFs render up to four pages in parallel, with one PDF job at a time (two on systems with at least 12 logical cores). Videos convert one at a time. H.264 and VP9 video output uses faster high-quality presets, which can produce somewhat larger files.
+- **Fast:** Fast conversions run in parallel on up to six workers, depending on the processor. Audio files convert two at a time on systems with at least six logical cores. Multi-page PDFs render up to four pages in parallel, with one PDF job at a time (two on systems with at least 12 logical cores). Videos convert one at a time. A graphics card can speed up H.264 targets; otherwise the CPU encodes. H.264 and VP9 video output uses fast high-quality presets, which can produce somewhat larger files.
 - **Simple selection:** Pick a target format per file, or use "Set all to…" for all matching files. Mini Converter remembers the last target format.
 - **File sizes at a glance:** Shows the size before and after conversion for each file.
 - **Flexible saving:** Save next to the original file or in a folder of your choice.
 - **Explorer menu:** Right-click a file → **Convert with Mini Converter** opens the app. The **Convert to** submenu offers direct targets such as "Convert to PNG". On Windows 11, find these entries under **Show more options**.
 - **Automatic updates:** The app checks for new versions on startup and via the **Updates** button. Updates are signed and downloaded from this repository.
 - **Command line:** Convert files without a window, for example for batches or other programs.
-- **German and English:** Use the small gear button in the bottom-right corner to switch the interface and messages between German and English. Mini Converter remembers the choice.
+- **Settings:** Use the small gear button in the bottom-right corner to open the settings: language (German/English) and video encoding (GPU usually faster or CPU slower). Mini Converter remembers both choices.
 - **No ads and no paid content:** Every feature is free. There are no ads, no paid tiers, and no account.
 - **Written in Rust:** The conversion engine and backend are built in Rust for fast, optimized performance and efficient use of system resources.
 
@@ -86,13 +86,24 @@ In total, the installer supports 131 file extensions, including common aliases s
 
 1. Drag files into the window or click **Select files**.
 2. Choose a target format for each file. Use **Set all to…** to set one shared target for all matching files.
-3. Click **Convert**.
-4. If "Save in the same folder as original" is not enabled, choose where to save.
+3. If needed, open the settings (gear button, bottom right) and choose **GPU** (usually faster) or **CPU** (slower) under **Video encoding**.
+4. Click **Convert**.
+5. If "Save in the same folder as original" is not enabled, choose where to save.
 
 Explorer context menu:
 
 - **Convert with Mini Converter** opens the selected file in the app.
 - **Convert to → Convert to PNG** (or another quick target) converts the file directly and saves it in the source folder.
+
+### GPU and CPU encoding
+
+The **Video encoding** setting in the gear menu controls how videos are encoded:
+
+- **GPU (usually faster):** Mini Converter checks at startup whether a hardware encoder works (NVIDIA NVENC, AMD AMF, or Intel Quick Sync). The GPU speeds up H.264 targets (MP4, MOV, MKV, TS, 3GP) for common 8-bit 4:2:0 videos. The speed gain depends on the video and graphics card. The output can be somewhat larger than with the CPU.
+- **CPU (slower):** Encoding always runs on the processor. This works on every PC and produces the previous output.
+- Compatible streams are still copied without re-encoding; the setting has no effect then. WebM/VP9, GIF, other targets, and 10-bit videos or other pixel formats (e.g. full range) always use the CPU.
+- If GPU encoding fails during a conversion, Mini Converter automatically retries the video with the CPU. The choice is saved; the default is GPU.
+- The command line uses the GPU automatically when it is available and falls back to the CPU otherwise.
 
 ## Command line
 

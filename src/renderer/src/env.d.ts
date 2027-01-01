@@ -6,6 +6,7 @@ import type {
   SaveItem,
   SaveResult,
   SelectFilesResult,
+  VideoGpuInfo,
 } from '../../shared/types';
 import type { Language } from './i18n';
 
@@ -22,6 +23,7 @@ interface MiniApi {
   revealInExplorer: (path: string) => Promise<void>;
   openFormats: () => Promise<void>;
   setLanguage: (language: Language) => Promise<void>;
+  videoGpuInfo: () => Promise<VideoGpuInfo>;
 }
 
 declare global {

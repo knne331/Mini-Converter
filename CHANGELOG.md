@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.4.0 – 2027-01-01
+
+### New
+
+- Added a video encoding setting in the gear menu: choose **GPU (usually faster)** or **CPU (slower)**. The choice is saved and defaults to GPU. Mini Converter probes working hardware encoders once per process in parallel (4-second timeout): NVIDIA NVENC, AMD AMF, or Intel Quick Sync. The menu shows which GPU is available, explains that GPU only applies to H.264 targets with common 8-bit 4:2:0 videos, and disables GPU when none is found.
+- GPU encoding speeds up H.264 targets (MP4, MOV, MKV, TS, 3GP) for standard-range 8-bit 4:2:0 videos (`yuv420p`, `nv12`, `nv21`). Compatible streams are still copied unchanged; WebM/VP9, GIF, other targets, 10-bit videos, and other pixel formats such as full-range `yuvj420p` keep the CPU encoder. If the GPU encoder fails during conversion, Mini Converter automatically retries the video with the CPU encoder and continues the progress from the last shown percentage.
+- The CPU path keeps `libx264` with `veryfast` and CRF 15. GPU output uses NVENC `p4` HQ VBR CQ 19, AMF balanced CQP 18/20, or Quick Sync fast global quality 19. GPU output can be somewhat larger than CPU output. Speed gains depend on the video, resolution, and graphics card.
+- The command line uses the same automatic GPU detection and CPU fallback.
+
 ## 2.3.0 – 2027-01-01
 
 ### Changed

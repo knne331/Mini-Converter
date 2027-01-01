@@ -29,7 +29,7 @@ Dieses Repository enthält den Quellcode, die Releases und den signierten Update
 
 ## Download
 
-Hol dir die neueste Version auf der [Release-Seite](https://github.com/knne331/Mini-Converter/releases/latest). Der direkte Download heißt `MiniConverter-Setup.exe` und ist etwa 32 MB groß. Jedes Release enthält außerdem denselben Installer mit einer Versionsnummer im Namen, derzeit `Mini-Converter-2.3.0-Setup.exe`.
+Hol dir die neueste Version auf der [Release-Seite](https://github.com/knne331/Mini-Converter/releases/latest). Der direkte Download heißt `MiniConverter-Setup.exe` und ist etwa 32 MB groß. Jedes Release enthält außerdem denselben Installer mit einer Versionsnummer im Namen, derzeit `Mini-Converter-2.4.0-Setup.exe`.
 
 **[Mini Converter für Windows herunterladen](https://github.com/knne331/Mini-Converter/releases/latest/download/MiniConverter-Setup.exe)**
 
@@ -43,7 +43,7 @@ Jedes Release enthält eine `SHA256SUMS.txt`, um Downloads zu prüfen. Die Datei
 
 ### Windows-SmartScreen-Hinweis
 
-Der Installer 2.3.0 hat noch keine Windows-Codesignatur. Windows SmartScreen kann beim ersten Start eine Warnung wie „Windows hat Ihren PC geschützt“ anzeigen. Das Repository enthält den SignPath-Foundation-Workflow; signierte Installer werden veröffentlicht, sobald SignPath das Projekt freigibt. Prüfe die Datei mit `SHA256SUMS.txt`, wenn eine Warnung erscheint. Wenn der Hash übereinstimmt, starte die Datei über „Weitere Informationen“ → „Trotzdem ausführen“.
+Der Installer 2.4.0 hat noch keine Windows-Codesignatur. Windows SmartScreen kann beim ersten Start eine Warnung wie „Windows hat Ihren PC geschützt“ anzeigen. Das Repository enthält den SignPath-Foundation-Workflow; signierte Installer werden veröffentlicht, sobald SignPath das Projekt freigibt. Prüfe die Datei mit `SHA256SUMS.txt`, wenn eine Warnung erscheint. Wenn der Hash übereinstimmt, starte die Datei über „Weitere Informationen“ → „Trotzdem ausführen“.
 
 Prüfsumme unter Windows prüfen:
 
@@ -58,14 +58,14 @@ Der Wert von `Get-FileHash` muss mit dem Eintrag in `SHA256SUMS.txt` übereinsti
 
 - **Viele Formate:** Bilder, PDFs, Audio, Video, Text, Untertitel und Datendateien umwandeln.
 - **Mehrere Dateien:** Bis zu 200 Dateien in die Liste aufnehmen und in einem Lauf umwandeln.
-- **Schnell:** Schnelle Umwandlungen laufen je nach Prozessor auf bis zu sechs parallelen Arbeitsplätzen. Audiodateien werden auf Systemen mit mindestens sechs logischen Prozessorkernen zu zweit gleichzeitig umgewandelt. Mehrseitige PDFs rendern bis zu vier Seiten parallel, wobei immer nur ein PDF-Auftrag läuft (zwei auf Systemen mit mindestens 12 logischen Prozessorkernen). Videos laufen einzeln. Die H.264- und VP9-Kodierung nutzt schnellere Hochqualitäts-Presets; die Dateien können dadurch etwas größer werden.
+- **Schnell:** Schnelle Umwandlungen laufen je nach Prozessor auf bis zu sechs parallelen Arbeitsplätzen. Audiodateien werden auf Systemen mit mindestens sechs logischen Prozessorkernen zu zweit gleichzeitig umgewandelt. Mehrseitige PDFs rendern bis zu vier Seiten parallel, wobei immer nur ein PDF-Auftrag läuft (zwei auf Systemen mit mindestens 12 logischen Prozessorkernen). Videos laufen einzeln. H.264-Ziele kann die Grafikkarte beschleunigen; sonst rechnet die CPU. Die H.264- und VP9-Kodierung nutzt schnelle Hochqualitäts-Presets; die Dateien können dadurch etwas größer werden.
 - **Einfache Auswahl:** Zielformat pro Datei wählen oder „Alle auf …“ für alle passenden Dateien verwenden. Mini Converter merkt sich das zuletzt gewählte Zielformat.
 - **Dateigrößen auf einen Blick:** Zeigt die Größe vor und nach der Umwandlung für jede Datei.
 - **Flexibles Speichern:** Neben der Originaldatei oder in einem Ordner eigener Wahl speichern.
 - **Explorer-Menü:** Rechtsklick auf eine Datei → **Mit Mini Converter umwandeln** öffnet die App. Das Untermenü **Umwandeln in** bietet direkte Ziele wie „Als PNG umwandeln“. Unter Windows 11 findest du diese Einträge unter **Weitere Optionen anzeigen**.
 - **Automatische Updates:** Die App prüft beim Start und über die Schaltfläche **Updates** auf neue Versionen. Updates sind signiert und werden aus diesem Repository geladen.
 - **Befehlszeile:** Dateien ohne Fenster umwandeln, zum Beispiel für Stapelverarbeitung oder andere Programme.
-- **Deutsch und Englisch:** Über die kleine Zahnrad-Schaltfläche unten rechts wechselst du Oberfläche und Meldungen zwischen Deutsch und Englisch um. Mini Converter merkt sich die Auswahl.
+- **Einstellungen:** Über die kleine Zahnrad-Schaltfläche unten rechts öffnest du die Einstellungen: Sprache (Deutsch/Englisch) und Video-Kodierung (GPU meist schneller oder CPU langsamer). Mini Converter merkt sich beide Auswahlen.
 - **Keine Werbung und keine bezahlten Inhalte:** Jede Funktion ist kostenlos. Es gibt keine Werbung, keine Bezahltarife und kein Konto.
 - **In Rust geschrieben:** Die Umwandlungs-Engine und das Backend sind in Rust geschrieben – für schnelle, optimierte Leistung und effiziente Nutzung der Systemressourcen.
 
@@ -86,13 +86,24 @@ Insgesamt unterstützt der Installer 131 Dateiendungen, darunter gängige Aliase
 
 1. Ziehe Dateien ins Fenster oder klicke auf **Dateien auswählen**.
 2. Wähle für jede Datei ein Zielformat. Mit **Alle auf …** legst du ein gemeinsames Ziel für alle passenden Dateien fest.
-3. Klicke auf **Umwandeln**.
-4. Ist „Im gleichen Ordner wie Original speichern“ nicht aktiviert, wähle den Speicherort.
+3. Öffne bei Bedarf unten rechts die Einstellungen (Zahnrad) und wähle unter **Video-Kodierung**, ob mit **GPU** (meist schneller) oder **CPU** (langsamer) umgewandelt wird.
+4. Klicke auf **Umwandeln**.
+5. Ist „Im gleichen Ordner wie Original speichern“ nicht aktiviert, wähle den Speicherort.
 
 Explorer-Kontextmenü:
 
 - **Mit Mini Converter umwandeln** öffnet die ausgewählte Datei in der App.
 - **Umwandeln in → Als PNG umwandeln** (oder ein anderes Schnellziel) wandelt die Datei direkt um und speichert sie im Quellordner.
+
+### GPU- und CPU-Kodierung
+
+Die Einstellung **Video-Kodierung** im Zahnrad-Menü steuert, wie Videos neu kodiert werden:
+
+- **GPU (meist schneller):** Mini Converter prüft beim Start, ob ein Hardware-Encoder funktioniert (NVIDIA NVENC, AMD AMF oder Intel Quick Sync). Die GPU beschleunigt H.264-Ziele (MP4, MOV, MKV, TS, 3GP) bei üblichen 8-Bit-4:2:0-Videos. Der Geschwindigkeitsvorteil hängt von Video und Grafikkarte ab. Die Ausgabe kann etwas größer sein als mit der CPU.
+- **CPU (langsamer):** Die Kodierung läuft immer auf dem Prozessor. Das ist auf allen PCs verfügbar und liefert die bisherige Ausgabe.
+- Passende Streams werden weiterhin ohne Neukodierung kopiert; dabei ist die Einstellung ohne Wirkung. WebM/VP9, GIF, andere Ziele sowie 10-Bit-Videos oder andere Pixelformate (z. B. voller Farbumfang) nutzen immer die CPU.
+- Schlägt die GPU-Kodierung während der Umwandlung fehl, versucht Mini Converter das Video automatisch mit der CPU erneut. Die Auswahl wird gespeichert; Standard ist GPU.
+- Die Befehlszeile nutzt die GPU automatisch, wenn sie verfügbar ist, und fällt sonst auf die CPU zurück.
 
 ## Befehlszeile
 

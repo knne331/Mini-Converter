@@ -35,6 +35,12 @@ export interface ConversionSettings {
   pdfScale: number;
   bitrate: number;
   indent: 2 | 4;
+  useGpu: boolean;
+}
+
+export interface VideoGpuInfo {
+  available: boolean;
+  name?: string;
 }
 
 export interface ConvertRequest {

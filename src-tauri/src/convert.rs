@@ -288,7 +288,13 @@ fn run_conversion(
     let (outputs, meta) = if category == "visual" {
         if gif_to_video {
             let destination = dir.join(format!("{base_name}.{target_format}"));
-            crate::video::convert_video(&input_path, &target_format, &destination, &progress)?;
+            crate::video::convert_video(
+                &input_path,
+                &target_format,
+                &destination,
+                settings.use_gpu,
+                &progress,
+            )?;
             (vec![describe_output(&destination, None)?], None)
         } else if input_format == "pdf" {
             let (outputs, meta) = pdf::convert_pdf_to_images(
@@ -334,7 +340,13 @@ fn run_conversion(
         (vec![describe_output(&destination, None)?], None)
     } else if category == "video" {
         let destination = dir.join(format!("{base_name}.{target_format}"));
-        crate::video::convert_video(&input_path, &target_format, &destination, &progress)?;
+        crate::video::convert_video(
+            &input_path,
+            &target_format,
+            &destination,
+            settings.use_gpu,
+            &progress,
+        )?;
         (vec![describe_output(&destination, None)?], None)
     } else if category == "text" {
         let destination = crate::text::convert_text(

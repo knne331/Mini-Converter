@@ -9,6 +9,7 @@ import type {
   SaveItem,
   SaveResult,
   SelectFilesResult,
+  VideoGpuInfo,
 } from '../../shared/types';
 import type { Language } from './i18n';
 
@@ -40,6 +41,7 @@ const api = {
   revealInExplorer: (path: string): Promise<void> => invoke<void>('reveal_in_explorer', { path }),
   openFormats: (): Promise<void> => invoke<void>('open_formats'),
   setLanguage: (language: Language): Promise<void> => invoke<void>('set_language', { language }),
+  videoGpuInfo: (): Promise<VideoGpuInfo> => invoke<VideoGpuInfo>('video_gpu_info'),
 };
 
 window.mini = api;

@@ -24,7 +24,7 @@ import {
   saveLanguage,
   type Language,
 } from './i18n';
-import { createLanguagePicker } from './language-picker';
+import { createSettingsMenu } from './settings-menu';
 
 function escapeHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -41,7 +41,7 @@ export function renderFormatsPage(container: HTMLElement): void {
     render();
   }
 
-  const picker = createLanguagePicker({
+  const picker = createSettingsMenu({
     language,
     onChange: (next) => {
       if (next === language) return;

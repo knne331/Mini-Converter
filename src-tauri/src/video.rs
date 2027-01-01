@@ -2,6 +2,7 @@
 //!
 //! Compatible streams are copied without re-encoding; otherwise FFmpeg encodes
 //! with fast high-quality settings and preserves resolution, frame rate and pixel format.
+//! H.264 targets can use a detected GPU encoder and fall back to the CPU encoder.
 
 use crate::audio::{
     is_float_sample_fmt, is_lossless_codec, lossy_bitrate, PCM_BIG_FLOAT, PCM_BIG_INT, PCM_LITTLE,
@@ -9,7 +10,8 @@ use crate::audio::{
 use crate::error::AppError;
 use crate::ffmpeg::ffmpeg_path;
 use crate::i18n::tr;
-use crate::media::{probe_media, run_ffmpeg_job, MediaInfo};
+use crate::media::{probe_media, run_ffmpeg_job, JobOutcome, MediaInfo};
+use crate::video_gpu::{self, HardwareEncoder};
 use std::cell::Cell;
 use std::ffi::OsString;
 use std::path::Path;
@@ -84,6 +86,20 @@ fn h264_pixel_format(source: Option<&str>) -> String {
     }
 }
 
+const GPU_H264_TARGETS: &[&str] = &["mp4", "mov", "mkv", "ts", "3gp"];
+const GPU_PIXEL_FORMATS: &[&str] = &["yuv420p", "nv12", "nv21"];
+
+/// Hardware encoders only handle standard-range 8-bit 4:2:0 sources and H.264
+/// targets. Other sources and targets keep the CPU encoder so color depth and
+/// full-range color stay intact.
+fn gpu_encode_fits(target: &str, info: &MediaInfo) -> bool {
+    GPU_H264_TARGETS.contains(&target)
+        && match info.video_pix_fmt.as_deref() {
+            Some(pix) => GPU_PIXEL_FORMATS.contains(&pix),
+            None => true,
+        }
+}
+
 const VP9_PIXEL_FORMATS: &[&str] = &[
     "yuv420p", "yuva420p", "yuv422p", "yuv440p", "yuv444p", "yuv420p10le", "yuv422p10le",
     "yuv440p10le", "yuv444p10le", "yuv420p12le", "yuv422p12le", "yuv440p12le", "yuv444p12le",
@@ -97,18 +113,32 @@ fn vp9_pixel_format(source: Option<&str>) -> String {
     }
 }
 
-fn video_encode_args(target: &str, info: &MediaInfo) -> Result<Vec<String>, AppError> {
+fn video_encode_args(
+    target: &str,
+    info: &MediaInfo,
+    encoder: Option<HardwareEncoder>,
+) -> Result<Vec<String>, AppError> {
     let args: Vec<String> = match target {
-        "mp4" | "mov" | "mkv" | "ts" => vec![
-            "-c:v".into(),
-            "libx264".into(),
-            "-preset".into(),
-            "veryfast".into(),
-            "-crf".into(),
-            "15".into(),
-            "-pix_fmt".into(),
-            h264_pixel_format(info.video_pix_fmt.as_deref()),
-        ],
+        "mp4" | "mov" | "mkv" | "ts" | "3gp" => {
+            if let Some(encoder) = encoder.filter(|_| gpu_encode_fits(target, info)) {
+                encoder.args().iter().map(|arg| arg.to_string()).collect()
+            } else {
+                vec![
+                    "-c:v".into(),
+                    "libx264".into(),
+                    "-preset".into(),
+                    "veryfast".into(),
+                    "-crf".into(),
+                    "15".into(),
+                    "-pix_fmt".into(),
+                    if target == "3gp" {
+                        "yuv420p".to_string()
+                    } else {
+                        h264_pixel_format(info.video_pix_fmt.as_deref())
+                    },
+                ]
+            }
+        }
         "webm" => vec![
             "-c:v".into(),
             "libvpx-vp9".into(),
@@ -129,16 +159,6 @@ fn video_encode_args(target: &str, info: &MediaInfo) -> Result<Vec<String>, AppE
         "wmv" => vec!["-c:v".into(), "wmv2".into(), "-q:v".into(), "1".into()],
         "flv" => vec!["-c:v".into(), "flv".into(), "-q:v".into(), "1".into()],
         "mpg" => vec!["-c:v".into(), "mpeg2video".into(), "-q:v".into(), "1".into()],
-        "3gp" => vec![
-            "-c:v".into(),
-            "libx264".into(),
-            "-preset".into(),
-            "veryfast".into(),
-            "-crf".into(),
-            "15".into(),
-            "-pix_fmt".into(),
-            "yuv420p".into(),
-        ],
         "ogv" => vec!["-c:v".into(), "libtheora".into(), "-q:v".into(), "9".into()],
         _ => {
             return Err(AppError::user(tr(
@@ -303,6 +323,7 @@ fn build_video_args(
     info: &MediaInfo,
     copy_video: bool,
     copy_audio: bool,
+    encoder: Option<HardwareEncoder>,
 ) -> Result<Vec<String>, AppError> {
     let mut args: Vec<String> = vec!["-map".into(), "0:v:0".into(), "-map".into(), "0:a:0?".into()];
     if copy_video {
@@ -311,7 +332,7 @@ fn build_video_args(
             args.extend(["-tag:v".into(), "hvc1".into()]);
         }
     } else {
-        args.extend(video_encode_args(target, info)?);
+        args.extend(video_encode_args(target, info, encoder)?);
     }
     if info.audio_codec.is_some() {
         if copy_audio {
@@ -353,15 +374,35 @@ fn conversion_plans(target: &str, info: &MediaInfo) -> Vec<(bool, bool)> {
     unique
 }
 
+/// When the GPU attempt fails, retry only the plans that encode video; copy
+/// plans already failed for a reason the CPU encoder cannot fix.
+fn cpu_fallback_plans(plans: &[(bool, bool)]) -> Vec<(bool, bool)> {
+    plans
+        .iter()
+        .copied()
+        .filter(|(copy_video, _)| !*copy_video)
+        .collect()
+}
+
 #[cfg(test)]
-fn video_args(target: &str, info: &MediaInfo, allow_copy: bool) -> Result<(Vec<String>, bool), AppError> {
+fn video_args_with_encoder(
+    target: &str,
+    info: &MediaInfo,
+    allow_copy: bool,
+    encoder: Option<HardwareEncoder>,
+) -> Result<(Vec<String>, bool), AppError> {
     if target == "gif" {
         return Ok((gif_args(), false));
     }
     let video_copy = allow_copy && can_copy_video(target, info);
     let audio_copy = allow_copy && can_copy_video_audio(target, info);
-    let args = build_video_args(target, info, video_copy, audio_copy)?;
+    let args = build_video_args(target, info, video_copy, audio_copy, encoder)?;
     Ok((args, video_copy || audio_copy))
+}
+
+#[cfg(test)]
+fn video_args(target: &str, info: &MediaInfo, allow_copy: bool) -> Result<(Vec<String>, bool), AppError> {
+    video_args_with_encoder(target, info, allow_copy, None)
 }
 
 fn video_error_message(stderr: &str) -> &'static str {
@@ -397,10 +438,60 @@ fn video_error_message(stderr: &str) -> &'static str {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
+fn run_video_plans(
+    ffmpeg: &Path,
+    input: &Path,
+    target: &str,
+    info: &MediaInfo,
+    destination: &Path,
+    plans: &[(bool, bool)],
+    encoder: Option<HardwareEncoder>,
+    base_start: f64,
+    base_span: f64,
+    send: &dyn Fn(u8, Option<&str>),
+) -> Result<Option<JobOutcome>, AppError> {
+    let mut outcome = None;
+    for (index, (copy_video, copy_audio)) in plans.iter().enumerate() {
+        if crate::convert::is_cancelled() {
+            return Ok(outcome);
+        }
+        let slot = index.min(4) as f64;
+        if index > 0 {
+            let retry = (base_start + 3.0 + (index as f64) * 4.0).min(99.0) as u8;
+            send(retry, Some("Video wird umgewandelt…"));
+        }
+        let args = if target == "gif" {
+            gif_args()
+        } else {
+            build_video_args(target, info, *copy_video, *copy_audio, encoder)?
+        };
+        let result = run_ffmpeg_job(
+            ffmpeg,
+            input,
+            &args.iter().map(OsString::from).collect::<Vec<_>>(),
+            destination,
+            (base_start + slot * 5.0).min(95.0),
+            (base_span - slot * 5.0).max(0.0),
+            "Video wird umgewandelt…",
+            send,
+        );
+        if crate::convert::is_cancelled() {
+            return Ok(Some(result));
+        }
+        if result.ok || result.start_error {
+            return Ok(Some(result));
+        }
+        outcome = Some(result);
+    }
+    Ok(outcome)
+}
+
 pub fn convert_video(
     input: &Path,
     target: &str,
     destination: &Path,
+    use_gpu: bool,
     progress: &dyn Fn(u8, Option<&str>),
 ) -> Result<(), AppError> {
     let target = crate::formats::normalize_format(target);
@@ -423,44 +514,58 @@ pub fn convert_video(
         progress(value, label);
     };
 
+    let encoder = if use_gpu && gpu_encode_fits(&target, &info) {
+        video_gpu::available()
+    } else {
+        None
+    };
     let plans = conversion_plans(&target, &info);
-    let starts = [5.0f64, 10.0, 15.0, 20.0, 25.0];
-    let spans = [90.0f64, 85.0, 80.0, 75.0, 70.0];
-    let mut outcome = None;
-    for (index, (copy_video, copy_audio)) in plans.iter().enumerate() {
-        if crate::convert::is_cancelled() {
-            let _ = std::fs::remove_file(destination);
-            return Err(AppError::user(tr("Umwandlung abgebrochen.", "Conversion canceled.")));
-        }
-        if index > 0 {
-            progress(8 + (index as u8) * 4, Some("Video wird umgewandelt…"));
-        }
-        let args = if target == "gif" {
-            gif_args()
-        } else {
-            build_video_args(&target, &info, *copy_video, *copy_audio)?
-        };
-        let result = run_ffmpeg_job(
-            &ffmpeg,
-            input,
-            &args.iter().map(OsString::from).collect::<Vec<_>>(),
-            destination,
-            starts[index.min(starts.len() - 1)],
-            spans[index.min(spans.len() - 1)],
-            "Video wird umgewandelt…",
-            &send,
-        );
-        if crate::convert::is_cancelled() {
-            let _ = std::fs::remove_file(destination);
-            return Err(AppError::user(tr("Umwandlung abgebrochen.", "Conversion canceled.")));
-        }
-        if result.ok || result.start_error {
-            outcome = Some(result);
-            break;
-        }
-        outcome = Some(result);
+    let mut outcome = run_video_plans(
+        &ffmpeg,
+        input,
+        &target,
+        &info,
+        destination,
+        &plans,
+        encoder,
+        5.0,
+        90.0,
+        &send,
+    )?;
+    if crate::convert::is_cancelled() {
+        let _ = std::fs::remove_file(destination);
+        return Err(AppError::user(tr("Umwandlung abgebrochen.", "Conversion canceled.")));
     }
-    let outcome = outcome.unwrap_or(crate::media::JobOutcome {
+    if encoder.is_some()
+        && !outcome
+            .as_ref()
+            .is_some_and(|result| result.ok || result.start_error)
+    {
+        let cpu_plans = cpu_fallback_plans(&plans);
+        if !cpu_plans.is_empty() {
+            // Continue from the last shown percentage so a late GPU failure
+            // does not freeze the progress bar during the CPU retry.
+            let resume = f64::from(last.get().clamp(5, 95));
+            let remaining = 95.0 - resume;
+            outcome = run_video_plans(
+                &ffmpeg,
+                input,
+                &target,
+                &info,
+                destination,
+                &cpu_plans,
+                None,
+                resume,
+                remaining,
+                &send,
+            )?;
+            if crate::convert::is_cancelled() {
+                let _ = std::fs::remove_file(destination);
+                return Err(AppError::user(tr("Umwandlung abgebrochen.", "Conversion canceled.")));
+            }
+        }
+    }
+    let outcome = outcome.unwrap_or(JobOutcome {
         ok: false,
         stderr_tail: String::new(),
         start_error: false,
@@ -591,5 +696,72 @@ mod tests {
         assert!(video_audio_encode_args("ogv", &s24be).windows(2).any(|w| w == ["-c:a", "flac"]));
         let pcm_video = MediaInfo { video_codec: Some("h264".into()), ..f32be.clone() };
         assert_eq!(conversion_plans("mkv", &pcm_video), vec![(true, false), (false, false)]);
+    }
+
+    #[test]
+    fn uses_gpu_only_for_compatible_h264_targets_and_falls_back_to_cpu() {
+        let mp4 = MediaInfo {
+            video_codec: Some("h264".into()),
+            video_pix_fmt: Some("yuv420p".into()),
+            ..MediaInfo::default()
+        };
+        for target in ["mp4", "mov", "mkv", "ts", "3gp"] {
+            assert!(gpu_encode_fits(target, &mp4), "target {target}");
+        }
+        assert!(!gpu_encode_fits("webm", &mp4));
+        assert!(!gpu_encode_fits("avi", &mp4));
+        assert!(gpu_encode_fits(
+            "mp4",
+            &MediaInfo {
+                video_codec: Some("hevc".into()),
+                ..MediaInfo::default()
+            }
+        ));
+        let ten_bit = MediaInfo {
+            video_codec: Some("hevc".into()),
+            video_pix_fmt: Some("yuv420p10le".into()),
+            ..MediaInfo::default()
+        };
+        let full_range = MediaInfo {
+            video_codec: Some("h264".into()),
+            video_pix_fmt: Some("yuvj420p".into()),
+            ..MediaInfo::default()
+        };
+        assert!(!gpu_encode_fits("mp4", &ten_bit));
+        assert!(!gpu_encode_fits("mp4", &full_range));
+
+        let (nvenc, _) = video_args_with_encoder("mp4", &mp4, false, Some(HardwareEncoder::Nvenc))
+            .expect("nvenc args");
+        assert!(nvenc.windows(2).any(|w| w == ["-c:v", "h264_nvenc"]));
+        assert!(nvenc.windows(2).any(|w| w == ["-pix_fmt", "yuv420p"]));
+        assert!(!nvenc.windows(2).any(|w| w == ["-c:v", "libx264"]));
+
+        let (amf, _) = video_args_with_encoder("mkv", &mp4, false, Some(HardwareEncoder::Amf))
+            .expect("amf args");
+        assert!(amf.windows(2).any(|w| w == ["-c:v", "h264_amf"]));
+
+        let (qsv, _) = video_args_with_encoder("3gp", &mp4, false, Some(HardwareEncoder::Qsv))
+            .expect("qsv args");
+        assert!(qsv.windows(2).any(|w| w == ["-c:v", "h264_qsv"]));
+
+        let (cpu_ten_bit, _) =
+            video_args_with_encoder("mp4", &ten_bit, false, Some(HardwareEncoder::Nvenc))
+                .expect("10-bit CPU args");
+        assert!(cpu_ten_bit.windows(2).any(|w| w == ["-c:v", "libx264"]));
+        assert!(cpu_ten_bit.windows(2).any(|w| w == ["-pix_fmt", "yuv420p10le"]));
+
+        let (vp9, _) = video_args_with_encoder("webm", &mp4, false, Some(HardwareEncoder::Nvenc))
+            .expect("webm CPU args");
+        assert!(vp9.windows(2).any(|w| w == ["-c:v", "libvpx-vp9"]));
+        assert!(!vp9.windows(2).any(|w| w == ["-c:v", "h264_nvenc"]));
+
+        let mixed = MediaInfo {
+            video_codec: Some("h264".into()),
+            audio_codec: Some("flac".into()),
+            audio_channels: Some(2),
+            ..mp4.clone()
+        };
+        let plans = conversion_plans("mp4", &mixed);
+        assert_eq!(cpu_fallback_plans(&plans), vec![(false, true), (false, false)]);
     }
 }

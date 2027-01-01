@@ -337,6 +337,16 @@ pub fn set_language(app: AppHandle, language: String) {
 }
 
 #[tauri::command]
+pub async fn video_gpu_info() -> crate::video_gpu::VideoGpuInfo {
+    tauri::async_runtime::spawn_blocking(crate::video_gpu::info)
+        .await
+        .unwrap_or(crate::video_gpu::VideoGpuInfo {
+            available: false,
+            name: None,
+        })
+}
+
+#[tauri::command]
 pub fn begin_conversion() {
     convert::reset_cancel();
 }
